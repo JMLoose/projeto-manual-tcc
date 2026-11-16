@@ -96,3 +96,14 @@ h3 { font-size:16px; color:var(--navy); margin:0; font-weight:700; }
 .draft-actions,.right-actions { display:flex; gap:8px; flex-wrap:wrap; }
 @media (max-width:1050px) { .sidebar { min-width:240px;width:240px; } .main-content { padding:26px 24px; } .check-list { grid-template-columns:1fr; } .status-tag { display:none; } }
 @media (max-width:750px) { .app-shell { display:block; } .sidebar { position:static; width:100%; min-width:0; height:auto; min-height:auto; max-height:290px; } .sidebar nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .sidebar-title,.sidebar-foot { display:none; } .app-brand { padding:13px; } .nav-item { min-height:34px; } .main-content { padding:24px 16px; } h1 { font-size:22px; } .form-grid,.mini-facts { grid-template-columns:1fr; } .image-grid { grid-template-columns:repeat(2,1fr); } .row-spread { display:block; } .bottom-actions { justify-content:center; } }
+
+/* Etapa 2: miniaturas do catálogo e operações associadas. */
+.catalog-card { align-items:flex-start; }
+.catalog-card .catalog-thumb { width:82px; height:80px; flex-shrink:0; object-fit:contain; border-radius:6px; background:#fff; }
+.operations-preview { display:grid; gap:10px; margin:12px 0 16px; }
+.operation-card { display:flex; gap:16px; align-items:center; background:#f7fafc; border:1px solid #e5ebee; border-radius:9px; padding:13px; opacity:.66; }
+.operation-selected { opacity:1; border-color:#7bc2d5; background:#f0fbff; }
+.operation-card img { width:86px; height:76px; object-fit:contain; background:#fff; border-radius:6px; }
+.operation-card strong { font-size:12px; color:#183c51; }
+.operation-card p { font-size:11px; line-height:1.5; margin:6px 0 0; color:#657985; }
+@media (max-width:600px) { .catalog-card { gap:6px; flex-wrap:wrap; } .catalog-card .catalog-thumb { width:65px; height:65px; } }

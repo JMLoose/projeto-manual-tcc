@@ -1,4 +1,5 @@
-import { CAPITULOS, CATALOGO, textoDoCapitulo, type Imagem, type Rascunho } from "./modelo";
+import { CAPITULOS, COMPONENTES_SEGURANCA, SINALIZADORAS, textoDoCapitulo, type Imagem, type Rascunho } from "./modelo";
+import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "./catalogo";
 
 // Geração inteiramente no navegador: não envia dados a servidores nem precisa de banco.
 function bytesDaImagem(img: Imagem): Uint8Array<ArrayBuffer> {
@@ -36,19 +37,69 @@ async function fotoComPontos(r: Rascunho): Promise<Imagem | null> {
   return { ...base, nome: "visao-geral-numerada.png", dados: canvas.toDataURL("image/png"), largura: canvas.width, altura: canvas.height };
 }
 
+/** Carrega o catálogo servido localmente pelo Next.js; nenhum servidor externo é consultado. */
+async function carregarImagemPadrao(caminho: string): Promise<Imagem> {
+  const resposta = await fetch(caminho);
+  if (!resposta.ok) throw new Error(`Imagem padronizada indisponível: ${caminho}`);
+  const blob = await resposta.blob();
+  const dados = await new Promise<string>((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolve(String(leitor.result));
+    leitor.onerror = () => reject(new Error(`Erro ao abrir ${caminho}`));
+    leitor.readAsDataURL(blob);
+  });
+  const imagem = new window.Image();
+  imagem.src = dados;
+  await imagem.decode();
+  return { id: caminho, nome: caminho.split("/").pop() || "imagem.png", dados,
+    largura: imagem.naturalWidth, altura: imagem.naturalHeight };
+}
+
 export async function exportarWord(r: Rascunho): Promise<void> {
   const D = await import("docx");
   const {
     Document, Packer, Paragraph, TextRun, HeadingLevel, TableOfContents, ImageRun,
-    AlignmentType, Header, Footer, PageNumber, BorderStyle,
+    AlignmentType, Header, Footer, PageNumber, BorderStyle, Table, TableRow, TableCell, WidthType,
   } = D;
-  type Bloco = InstanceType<typeof Paragraph> | InstanceType<typeof TableOfContents>;
+  type Bloco = InstanceType<typeof Paragraph> | InstanceType<typeof TableOfContents> | InstanceType<typeof Table>;
   const blocos: Bloco[] = [];
+  const imagensNecessarias = [
+    ...COMPONENTES_SEGURANCA.filter(c => r.componentes.includes(c.id)).map(c => IMAGENS_CATALOGO[c.id]),
+    ...SINALIZADORAS.filter(c => r.componentes.includes(c.id)).map(c => IMAGENS_CATALOGO[c.id]),
+    ...OPERACAO_SEGURANCA.filter(c => r.componentes.includes(c.id)).map(c => c.imagem),
+  ];
+  const imagensPadrao = new Map<string, Imagem>();
+  await Promise.all([...new Set(imagensNecessarias)].map(async caminho => {
+    imagensPadrao.set(caminho, await carregarImagemPadrao(caminho));
+  }));
   let numeroFigura = 0;
   const texto = (valor: string) => {
     for (const trecho of valor.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)) {
       blocos.push(new Paragraph({ text: trecho.replace(/\n/g, " "), spacing: { after: 160 }, alignment: AlignmentType.JUSTIFIED }));
     }
+  };
+  const tabelaDados = (dados: Array<[string, string]>) => {
+    blocos.push(new Table({ width: { size: 9300, type: WidthType.DXA },
+      rows: dados.map(([nome, valor]) => new TableRow({ children: [
+        new TableCell({ width: { size: 3400, type: WidthType.DXA }, children: [new Paragraph({ children: [new TextRun({ text: nome, bold: true })] })] }),
+        new TableCell({ width: { size: 5900, type: WidthType.DXA }, children: [new Paragraph({ text: valor.trim() || "Não informado" })] }),
+      ] })),
+    }));
+    blocos.push(new Paragraph({ text: "", spacing: { after: 120 } }));
+  };
+  /** Imagem e descrição no mesmo bloco, sem numeração de figura, como no catálogo-base. */
+  const componenteComImagem = (titulo: string, descricao: string, imagem: Imagem | undefined) => {
+    if (!imagem) throw new Error(`Imagem ausente para ${titulo}`);
+    const wOrig = Math.max(1, imagem.largura);
+    const hOrig = Math.max(1, imagem.altura);
+    const escala = Math.min(123 / wOrig, 112 / hOrig, 1);
+    const w = Math.max(1, Math.round(wOrig * escala));
+    const h = Math.max(1, Math.round(hOrig * escala));
+    blocos.push(new Table({ width: { size: 9200, type: WidthType.DXA }, rows: [new TableRow({ children: [
+      new TableCell({ width: { size: 2400, type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: bytesDaImagem(imagem), type: "png", transformation: { width: w, height: h } })] })] }),
+      new TableCell({ width: { size: 6800, type: WidthType.DXA }, children: [new Paragraph({ text: descricao, alignment: AlignmentType.JUSTIFIED })] }),
+    ] })] }));
+    blocos.push(new Paragraph({ text: "", spacing: { after: 85 } }));
   };
   const titulo1 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_1, spacing: { before: 300, after: 180 } }));
   const titulo2 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
@@ -93,13 +144,48 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       r.adesivos.forEach(img => figura(img, "Adesivo de segurança"));
       titulo2("1.6 Intervenção no equipamento");
       figura(r.fotoIntervencao, "Intervenção no equipamento");
-      titulo2("1.11 Componentes de segurança");
-      const selecionados = CATALOGO.filter(c => r.componentes.includes(c.id));
-      selecionados.forEach((c, i) => { titulo3(`1.11.${i+1} ${c.titulo}`); texto(c.descricao); });
+      const selecionados = COMPONENTES_SEGURANCA.filter(c => r.componentes.includes(c.id));
+      if (selecionados.length) titulo2("1.11 Componentes de segurança");
+      selecionados.forEach((c, i) => {
+        titulo3(`1.11.${i + 1} ${c.titulo}`);
+        componenteComImagem(c.titulo, c.descricao, imagensPadrao.get(IMAGENS_CATALOGO[c.id]));
+      });
+      const sinalizadoras = SINALIZADORAS.filter(c => r.componentes.includes(c.id));
+      if (sinalizadoras.length) titulo2("1.12 Sinalizadoras");
+      sinalizadoras.forEach((c,i) => {
+        titulo3(`1.12.${i + 1} ${c.titulo}`);
+        componenteComImagem(c.titulo, c.descricao, imagensPadrao.get(IMAGENS_CATALOGO[c.id]));
+      });
+      if (r.fotosEmergencia.length) {
+        titulo2("1.14 Medidas de proteção e redução de riscos");
+        titulo3("1.14.1 Instalação de botoeiras de emergência");
+        r.fotosEmergencia.forEach((foto,i) => figura(foto, `Botoeira de emergência - imagem ${i + 1}`));
+      }
     }
     if (n === 2) {
       titulo2("2.2 Sobre a máquina");
-      texto(`Máquina: ${r.identificacao.nome || "Não informado"}. Fabricante: ${r.identificacao.fabricante || "Não informado"}. Modelo: ${r.identificacao.modelo || "Não informado"}. Patrimônio: ${r.identificacao.patrimonio || "Não informado"}.`);
+      const t = r.dadosTecnicos;
+      tabelaDados([
+        ["Patrimônio", r.identificacao.patrimonio],
+        ["Descrição breve", t.descricaoBreve],
+        ["Tipo de máquina", t.tipoMaquina],
+        ["Aplicação", t.aplicacao],
+        ["Número de série", r.identificacao.serie],
+        ["Modelo", r.identificacao.modelo],
+        ["Tensão de alimentação", t.tensaoAlimentacao],
+        ["Corrente máxima de consumo", t.correnteMaxima],
+        ["Frequência", t.frequencia],
+        ["Potência instalada", t.potenciaInstalada],
+        ["Configuração da rede elétrica", t.configuracaoRede],
+        ["Controle", t.controle],
+        ["Data de fabricação", t.dataFabricacao],
+      ]);
+      if (r.fotoPlaqueta || r.fotoPlaquetaEletrica || r.fotoPlaquetaSeguranca) {
+        titulo2("2.4 Etiqueta de identificação");
+        figura(r.fotoPlaqueta, "Etiqueta de identificação da máquina");
+        figura(r.fotoPlaquetaEletrica, "Etiqueta de identificação elétrica (painel principal)");
+        figura(r.fotoPlaquetaSeguranca, "Etiqueta de identificação elétrica (painel de segurança)");
+      }
     }
     if (n === 8) {
       titulo2("8.2 Visão geral da máquina");
@@ -111,13 +197,12 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       });
     }
     if (n === 9) {
-      const operacao = [
-        ["emergencia", "Botões de emergência", "Pressione o botão de emergência para parar. Gire no sentido horário para liberar."],
-        ["reset", "Reset segurança", "Após uma parada ou energização, o sistema de segurança precisa ser rearmado conforme os procedimentos autorizados."],
-        ["cortina", "Cortina de luz", "A cortina de luz supervisiona o acesso a uma zona de risco; seguir os procedimentos definidos para esta máquina."],
-      ];
-      let i=0;
-      operacao.forEach(([id,t,descricao]) => { if(r.componentes.includes(id)) { i++; titulo2(`9.${i} ${t}`); texto(descricao); } });
+      const selecao = OPERACAO_SEGURANCA.filter(item => r.componentes.includes(item.id));
+      selecao.forEach((item, i) => {
+        titulo2(`9.${i + 1} ${item.titulo}`);
+        texto(item.descricao);
+        figura(imagensPadrao.get(item.imagem) ?? null, item.legenda);
+      });
     }
     if (n === 10) {
       titulo2("10.2 Operação da máquina");
@@ -146,7 +231,7 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     description: "Protótipo de geração de manuais técnicos editáveis",
     styles: { default: { document: { run: { font: "Arial", size: 21 }, paragraph: { spacing: { line: 300 } } } } },
     sections: [{
-      properties: { page: { margin: { top: 1200, bottom: 1100, left: 1200, right: 1200 } } },
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1200, bottom: 1100, left: 1200, right: 1200 } } },
       headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, border: { bottom: { color: "2CA9C8", space: 6, style: BorderStyle.SINGLE, size: 8 } }, children: [new TextRun({ text: "MANUAL DE OPERAÇÃO E MANUTENÇÃO", color: "003B58", bold: true, size: 16 })] })] }) },
       footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: "Página ", size: 16 }), new TextRun({ children: [PageNumber.CURRENT], size: 16 })] })] }) },
       children: blocos,

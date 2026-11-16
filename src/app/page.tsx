@@ -2,9 +2,11 @@
 
 import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import CampoImagem, { lerImagem } from "@/components/CampoImagem";
+import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "@/lib/catalogo";
 import {
-  CAPITULOS, CAPITULOS_PADRAO, CATALOGO, TEXTOS_BASE, novoRegistro,
-  novoRascunho, textoDoCapitulo, type Etapa, type Imagem, type Ponto, type Rascunho, type Registro,
+  CAPITULOS, CAPITULOS_PADRAO, COMPONENTES_SEGURANCA, SINALIZADORAS,
+  TEXTOS_BASE, novoRegistro, novoRascunho, normalizarRascunho, textoDoCapitulo,
+  type Etapa, type Imagem, type Ponto, type Rascunho, type Registro,
 } from "@/lib/modelo";
 
 function Campo({ titulo, valor, mudar, dica, largo = false }: {
@@ -44,6 +46,41 @@ function EditorRegistros({ titulo, itens, mudar, dica }: {
   </Caixa>;
 }
 
+/** Galeria dinâmica reutilizada para adesivos e botoeiras da própria máquina. */
+function GaleriaImagens({ titulo, imagens, alterar, descricao }: {
+  titulo: string; imagens: Imagem[]; alterar: (imagens: Imagem[]) => void; descricao?: string;
+}) {
+  return <div className="file-section">
+    <strong className="field-label">{titulo}</strong>
+    {descricao && <p className="helper">{descricao}</p>}
+    <div className="image-grid">{imagens.map((img,i)=><div className="image-tile" key={img.id}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={img.dados} alt={`${titulo} ${i+1}`}/>
+      <div className="file-actions"><span className="small-muted">Imagem {i+1}</span><button className="btn btn-danger btn-small" onClick={()=>alterar(imagens.filter(x=>x.id!==img.id))}>Remover</button></div>
+    </div>)}</div>
+    <label className="btn btn-secondary upload-inline">＋ Adicionar fotos
+      <input type="file" accept="image/png,image/jpeg" multiple onChange={async e=>{
+        const novos: Imagem[] = [];
+        try { for (const arquivo of Array.from(e.target.files ?? [])) novos.push(await lerImagem(arquivo));
+          alterar([...imagens, ...novos]);
+        } catch(err) { window.alert(err instanceof Error ? err.message : "Erro na imagem"); }
+        e.target.value="";
+      }}/>
+    </label>
+  </div>;
+}
+
+function ItemCatalogo({ id, titulo, descricao, selecionado, mudar }: {
+  id: string; titulo: string; descricao: string; selecionado: boolean; mudar: (checked: boolean)=>void;
+}) {
+  return <label className="check-option catalog-card">
+    <input type="checkbox" checked={selecionado} onChange={e=>mudar(e.target.checked)}/>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img className="catalog-thumb" src={IMAGENS_CATALOGO[id]} alt={`Imagem padronizada de ${titulo}`}/>
+    <span><strong>{titulo}</strong><small>{descricao}</small></span>
+  </label>;
+}
+
 export default function Home() {
   const [rascunho, setRascunho] = useState<Rascunho>(() => novoRascunho());
   const [pagina, setPagina] = useState(0); // 0 = cadastro; 1..16 = capítulos
@@ -54,9 +91,11 @@ export default function Home() {
 
   const alterar = (patch: Partial<Rascunho>) => setRascunho(prev => ({ ...prev, ...patch }));
   const alterarId = (campo: keyof Rascunho["identificacao"], valor: string) => setRascunho(prev => ({ ...prev, identificacao: { ...prev.identificacao, [campo]: valor } }));
+  const alterarTecnico = (campo: keyof Rascunho["dadosTecnicos"], valor: string) => setRascunho(prev=>({ ...prev, dadosTecnicos: { ...prev.dadosTecnicos, [campo]: valor } }));
   const definirTexto = (cap: number, valor: string) => setRascunho(prev => ({ ...prev, textos: { ...prev.textos, [cap]: valor } }));
   const mudarPagina = (n: number) => { setPagina(n); setMostraEditor(false); setMensagem(""); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const data = rascunho.identificacao;
+  const tecnico = rascunho.dadosTecnicos;
 
   const exportarJson = () => {
     const blob = new Blob([JSON.stringify(rascunho, null, 2)], { type: "application/json" });
@@ -70,9 +109,8 @@ export default function Home() {
     if (!arquivo) return;
     try {
       if (arquivo.size > 35 * 1024 * 1024) throw new Error("Rascunho acima do limite de 35 MB.");
-      const lido = JSON.parse(await arquivo.text()) as Rascunho;
-      if (lido?.versao !== 1 || !lido.identificacao || !Array.isArray(lido.componentes) || !Array.isArray(lido.pontos) || !lido.textos) throw new Error("Arquivo de rascunho inválido ou incompatível.");
-      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso.");
+      const lido = normalizarRascunho(JSON.parse(await arquivo.text()));
+      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (incluindo compatibilidade com a Etapa 1).");
     } catch(err) { setMensagem(err instanceof Error ? err.message : "Erro ao importar rascunho."); }
     event.target.value = "";
   };
@@ -106,13 +144,13 @@ export default function Home() {
           </button>;
         })}
       </nav>
-      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • ETAPA 1<br/>Sem banco de dados e sem IA</div>
+      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • ETAPA 2<br/>Sem banco de dados e sem IA</div>
     </aside>
 
     <main className="main-content">
       <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">● Desenvolvimento local</div></header>
 
-      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Primeira versão funcional.</strong> O Word gerado é um rascunho com os 16 capítulos e os recursos iniciais. Ainda não reproduz todas as páginas, tabelas e figuras do manual original. Textos e imagens técnicas precisam de conferência antes de uso.</span></div>
+      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Segunda versão funcional.</strong> O Word gerado é um rascunho com os 16 capítulos e os recursos iniciais. Agora contém o catálogo de componentes com imagens e campos técnicos do capítulo 2, mas ainda não reproduz o manual integral. Textos e imagens técnicas precisam de conferência antes de uso.</span></div>
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
@@ -137,22 +175,52 @@ export default function Home() {
           {mostraEditor ? <>
             <Texto descricao="Texto para este capítulo" valor={textoDoCapitulo(rascunho,pagina)} alterar={v=>definirTexto(pagina,v)} />
             <button className="text-button" onClick={()=>definirTexto(pagina,TEXTOS_BASE[String(pagina)]??"")}>↺ Restaurar texto padrão</button>
-          </> : <div className="preview-copy">{textoDoCapitulo(rascunho,pagina).trim() ? textoDoCapitulo(rascunho,pagina).split(/\n\s*\n/).slice(0,3).map((p,i)=><p key={i}>{p}</p>) : <p className="small-muted">Nenhum texto-base cadastrado para este capítulo nesta etapa.</p>}</div>}
+          </> : <div className="preview-copy">{textoDoCapitulo(rascunho,pagina).trim() ? textoDoCapitulo(rascunho,pagina).split(/\n\s*\n/).map((p,i)=><p key={i}>{p}</p>) : <p className="small-muted">Nenhum texto-base cadastrado para este capítulo nesta etapa.</p>}</div>}
           {capituloFixo && <div className="good-note">✓ O usuário não precisa preencher este capítulo para gerar o documento.</div>}
         </Caixa>
 
         {pagina===1 && <>
-          <Caixa titulo="1.11 Componentes de segurança" nota="Seleção dinâmica"><p className="helper">Marque somente os componentes presentes na máquina. Os títulos e descrições selecionados entrarão automaticamente no Word. As imagens oficiais do catálogo serão adicionadas numa etapa seguinte.</p>
-            <div className="check-list">{CATALOGO.map(c=><label className="check-option" key={c.id}><input type="checkbox" checked={componenteSelecionado(c.id)} onChange={e=>alterar({componentes:e.target.checked?[...rascunho.componentes,c.id]:rascunho.componentes.filter(v=>v!==c.id)})}/><span><strong>{c.titulo}</strong><small>{c.descricao}</small></span></label>)}</div>
+          <Caixa titulo="1.11 Componentes de segurança" nota="Catálogo com imagens">
+            <p className="helper">Marque os dispositivos presentes na máquina. Títulos, imagens e descrições padronizadas do manual entram automaticamente no Word, sem exigir cadastro de fotos.</p>
+            <div className="check-list">{COMPONENTES_SEGURANCA.map(c=><ItemCatalogo key={c.id} id={c.id} titulo={c.titulo} descricao={c.descricao} selecionado={componenteSelecionado(c.id)} mudar={checked=>alterar({componentes:checked?[...rascunho.componentes,c.id]:rascunho.componentes.filter(v=>v!==c.id)})}/>)}</div>
           </Caixa>
-          <Caixa titulo="Fotografias de segurança"><p className="helper">1.2 Adesivos de segurança — você pode adicionar mais de uma fotografia.</p>
-            <div className="image-grid">{rascunho.adesivos.map(img=><div className="image-tile" key={img.id}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={img.dados} alt={img.nome}/><button className="btn btn-danger btn-small" onClick={()=>alterar({adesivos:rascunho.adesivos.filter(i=>i.id!==img.id)})}>Remover</button></div>)}</div>
-            <label className="btn btn-secondary upload-inline">＋ Adicionar adesivo<input type="file" accept="image/png,image/jpeg" multiple onChange={async e=>{const arquivos=[...(e.target.files??[])];for(const arquivo of arquivos)try {const imagem=await lerImagem(arquivo);setRascunho(prev=>({...prev,adesivos:[...prev.adesivos,imagem]}));}catch(err){alert(err instanceof Error?err.message:"Imagem inválida");}e.target.value="";}}/></label>
-            <div className="divider"></div><CampoImagem titulo="1.6 Fotografia da intervenção no equipamento" valor={rascunho.fotoIntervencao} alterar={fotoIntervencao=>alterar({fotoIntervencao})}/>
+          <Caixa titulo="1.12 Sinalizadoras" nota="Catálogo com imagens">
+            <p className="helper">As sinalizadoras aparecem em uma seção própria, com numeração independente dos componentes 1.11.</p>
+            <div className="check-list">{SINALIZADORAS.map(c=><ItemCatalogo key={c.id} id={c.id} titulo={c.titulo} descricao={c.descricao} selecionado={componenteSelecionado(c.id)} mudar={checked=>alterar({componentes:checked?[...rascunho.componentes,c.id]:rascunho.componentes.filter(v=>v!==c.id)})}/>)}</div>
+          </Caixa>
+          <Caixa titulo="Fotografias específicas da máquina">
+            <GaleriaImagens titulo="1.2 Adesivos de segurança" imagens={rascunho.adesivos} alterar={adesivos=>alterar({adesivos})} descricao="Você pode adicionar várias fotografias dos adesivos." />
+            <div className="divider"></div>
+            <CampoImagem titulo="1.6 Intervenção no equipamento" valor={rascunho.fotoIntervencao} alterar={fotoIntervencao=>alterar({fotoIntervencao})}/>
+            <div className="divider"></div>
+            <GaleriaImagens titulo="1.14.1 Botoeiras de emergência instaladas" imagens={rascunho.fotosEmergencia} alterar={fotosEmergencia=>alterar({fotosEmergencia})} descricao="Fotos das botoeiras instaladas nesta máquina. Não são as imagens fixas do catálogo." />
           </Caixa>
         </>}
 
-        {pagina===2 && <Caixa titulo="Informações gerais" nota="Vinculado ao cadastro"><p className="helper">Os dados de identificação da máquina já são reaproveitados aqui. Para alterá-los, utilize a primeira etapa do formulário.</p><div className="mini-facts"><span>Nome: <strong>{data.nome||"Não informado"}</strong></span><span>Modelo: <strong>{data.modelo||"Não informado"}</strong></span><span>Fabricante: <strong>{data.fabricante||"Não informado"}</strong></span><span>Patrimônio: <strong>{data.patrimonio||"Não informado"}</strong></span></div></Caixa>}
+        {pagina===2 && <>
+          <Caixa titulo="2.2 Dados técnicos da máquina" nota="Tabela do manual">
+            <p className="helper">Estes campos reproduzem a tabela de identificação técnica do modelo comentado. Patrimônio, série e modelo já vêm do cadastro inicial.</p>
+            <div className="mini-facts"><span>Patrimônio: <strong>{data.patrimonio||"Não informado"}</strong></span><span>Modelo: <strong>{data.modelo||"Não informado"}</strong></span><span>Número de série: <strong>{data.serie||"Não informado"}</strong></span></div>
+            <div className="form-grid">
+              <Campo titulo="Descrição breve" valor={tecnico.descricaoBreve} mudar={v=>alterarTecnico("descricaoBreve",v)} largo />
+              <Campo titulo="Tipo de máquina" valor={tecnico.tipoMaquina} mudar={v=>alterarTecnico("tipoMaquina",v)} />
+              <Campo titulo="Aplicação" valor={tecnico.aplicacao} mudar={v=>alterarTecnico("aplicacao",v)} />
+              <Campo titulo="Tensão de alimentação" valor={tecnico.tensaoAlimentacao} mudar={v=>alterarTecnico("tensaoAlimentacao",v)} />
+              <Campo titulo="Corrente máxima de consumo" valor={tecnico.correnteMaxima} mudar={v=>alterarTecnico("correnteMaxima",v)} />
+              <Campo titulo="Frequência" valor={tecnico.frequencia} mudar={v=>alterarTecnico("frequencia",v)} />
+              <Campo titulo="Potência instalada" valor={tecnico.potenciaInstalada} mudar={v=>alterarTecnico("potenciaInstalada",v)} />
+              <Campo titulo="Configuração da rede elétrica" valor={tecnico.configuracaoRede} mudar={v=>alterarTecnico("configuracaoRede",v)} />
+              <Campo titulo="Controle" valor={tecnico.controle} mudar={v=>alterarTecnico("controle",v)} />
+              <Campo titulo="Data de fabricação" valor={tecnico.dataFabricacao} mudar={v=>alterarTecnico("dataFabricacao",v)} dica="Ex.: 11/2011, conforme a plaqueta." />
+            </div>
+          </Caixa>
+          <Caixa titulo="2.4 Etiquetas de identificação" nota="Fotos opcionais nesta etapa">
+            <p className="helper">O modelo contém três etiquetas. Nesta etapa elas entram no Word como fotografias; a reconstrução editável das plaquetas será realizada posteriormente.</p>
+            <CampoImagem titulo="Etiqueta de identificação da máquina" valor={rascunho.fotoPlaqueta} alterar={fotoPlaqueta=>alterar({fotoPlaqueta})}/>
+            <CampoImagem titulo="Etiqueta elétrica do painel principal" valor={rascunho.fotoPlaquetaEletrica} alterar={fotoPlaquetaEletrica=>alterar({fotoPlaquetaEletrica})}/>
+            <CampoImagem titulo="Etiqueta elétrica do painel de segurança" valor={rascunho.fotoPlaquetaSeguranca} alterar={fotoPlaquetaSeguranca=>alterar({fotoPlaquetaSeguranca})}/>
+          </Caixa>
+        </>}
 
         {pagina===8 && <>
           <Caixa titulo="8.2 Visão geral da máquina" nota="Pontos numerados">
@@ -176,7 +244,14 @@ export default function Home() {
           </Caixa>
         </>}
 
-        {pagina===9 && <Caixa titulo="Operando os sistemas de segurança" nota="Automático"><p className="helper">Este capítulo utilizará os mesmos componentes selecionados no capítulo 1. Nesta etapa estão previstos Botão de emergência, Reset de segurança e Cortina de luz.</p><div className="mini-facts">{["emergencia","reset","cortina"].map(id=><span key={id}>{componenteSelecionado(id)?"✓":"○"} {CATALOGO.find(c=>c.id===id)?.titulo}</span>)}</div><button className="btn btn-secondary btn-small" onClick={()=>mudarPagina(1)}>Alterar seleção no capítulo 1</button></Caixa>}
+        {pagina===9 && <Caixa titulo="Operando os sistemas de segurança" nota="Reaproveita capítulo 1">
+          <p className="helper">O capítulo 9 usa automaticamente os componentes selecionados no capítulo 1, com as fotos e descrições específicas de operação do manual-base. Se nenhum desses três for marcado, não serão criados seus subtópicos.</p>
+          <div className="operations-preview">{OPERACAO_SEGURANCA.map(item=><div className={`operation-card ${componenteSelecionado(item.id)?"operation-selected":""}`} key={item.id}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={item.imagem} alt={item.legenda}/><div><strong>{componenteSelecionado(item.id)?"✓ Incluído: ":"○ Não incluído: "}{item.titulo}</strong><p>{item.descricao.split("\n")[0]}</p></div>
+          </div>)}</div>
+          <button className="btn btn-secondary btn-small" onClick={()=>mudarPagina(1)}>Alterar seleção no capítulo 1</button>
+        </Caixa>}
 
         {pagina===10 && <Caixa titulo="10.2 Passos de operação" nota="Etapas dinâmicas"><p className="helper">Cadastre as etapas de operação na ordem desejada. Cada uma recebe título, descrição e foto. O fluxograma gráfico completo será desenvolvido em uma etapa posterior.</p>
           {etapas.map((etapa,i)=><div className="repeat" key={etapa.id}><div className="repeat-top"><strong>Etapa {i+1}</strong><div className="repeat-controls"><button className="btn btn-secondary btn-small" disabled={i===0} onClick={()=>{const a=[...etapas];[a[i-1],a[i]]=[a[i],a[i-1]];alterar({etapasOperacao:a});}}>↑</button><button className="btn btn-secondary btn-small" disabled={i===etapas.length-1} onClick={()=>{const a=[...etapas];[a[i],a[i+1]]=[a[i+1],a[i]];alterar({etapasOperacao:a});}}>↓</button><button className="btn btn-danger btn-small" onClick={()=>alterar({etapasOperacao:etapas.filter(v=>v.id!==etapa.id)})}>Excluir</button></div></div><Campo titulo="Título da tarefa" valor={etapa.titulo} mudar={titulo=>atualizarEtapa(etapa.id,{titulo})}/><Texto valor={etapa.descricao} alterar={descricao=>atualizarEtapa(etapa.id,{descricao})}/><CampoImagem titulo="Foto da etapa" valor={etapa.foto} alterar={foto=>atualizarEtapa(etapa.id,{foto})}/></div>)}

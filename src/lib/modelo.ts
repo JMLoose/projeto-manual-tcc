@@ -37,18 +37,40 @@ export const CATALOGO = [
   { id: "sinalizadora-posicao", titulo: "Sinalizadora de posição básica", descricao: "Lâmpada sinalizadora que indica que todas as unidades da máquina estão retornadas e que as demais condições para início de operação estão satisfeitas. Posição inicial." },
 ] as const;
 
+/** Seção 1.11: nove tipos de dispositivos de segurança. */
+export const COMPONENTES_SEGURANCA = CATALOGO.slice(0, 9);
+/** Seção 1.12: sinalizadoras padronizadas. */
+export const SINALIZADORAS = CATALOGO.slice(9);
+
+export type DadosTecnicos = {
+  descricaoBreve: string; tipoMaquina: string; aplicacao: string;
+  tensaoAlimentacao: string; correnteMaxima: string; frequencia: string;
+  potenciaInstalada: string; configuracaoRede: string; controle: string;
+  dataFabricacao: string;
+};
+
+export function novosDadosTecnicos(): DadosTecnicos {
+  return { descricaoBreve: "", tipoMaquina: "", aplicacao: "", tensaoAlimentacao: "", correnteMaxima: "",
+    frequencia: "", potenciaInstalada: "", configuracaoRede: "", controle: "", dataFabricacao: "" };
+}
+
 export type Imagem = { id: string; nome: string; dados: string; largura: number; altura: number };
 export type Ponto = { id: string; x: number; y: number; titulo: string; descricao: string; foto: Imagem | null };
 export type Etapa = { id: string; titulo: string; descricao: string; foto: Imagem | null };
 export type Registro = { id: string; titulo: string; descricao: string; foto: Imagem | null };
 
 export type Rascunho = {
-  versao: 1;
+  versao: 2;
   identificacao: {
     nome: string; codigo: string; fabricante: string; modelo: string;
     serie: string; patrimonio: string; revisao: string; data: string; idioma: string;
   };
+  dadosTecnicos: DadosTecnicos;
   fotoCapa: Imagem | null;
+  fotoPlaqueta: Imagem | null;
+  fotoPlaquetaEletrica: Imagem | null;
+  fotoPlaquetaSeguranca: Imagem | null;
+  fotosEmergencia: Imagem[];
   adesivos: Imagem[];
   fotoIntervencao: Imagem | null;
   componentes: string[];
@@ -64,8 +86,9 @@ export type Rascunho = {
 
 export function novoRascunho(): Rascunho {
   return {
-    versao: 1,
+    versao: 2,
     identificacao: { nome: "", codigo: "", fabricante: "", modelo: "", serie: "", patrimonio: "", revisao: "R00", data: new Date().toISOString().slice(0, 10), idioma: "Português" },
+    dadosTecnicos: novosDadosTecnicos(), fotoPlaqueta: null, fotoPlaquetaEletrica: null, fotoPlaquetaSeguranca: null, fotosEmergencia: [],
     fotoCapa: null, adesivos: [], fotoIntervencao: null, componentes: [], textos: {},
     imagemGeral: null, pontos: [], etapasOperacao: [], registros13: [], registros14: [], documentos: [], anexos: [],
   };
@@ -77,4 +100,24 @@ export function textoDoCapitulo(r: Rascunho, numero: number) {
 
 export function novoRegistro(): Registro {
   return { id: crypto.randomUUID(), titulo: "", descricao: "", foto: null };
+}
+
+/** Abre também rascunhos da Etapa 1 sem perder seus dados. */
+export function normalizarRascunho(valor: unknown): Rascunho {
+  if (!valor || typeof valor !== "object") throw new Error("Arquivo JSON inválido.");
+  const bruto = valor as Partial<Rascunho> & { versao?: number };
+  if (![1, 2].includes(bruto.versao ?? -1) || !bruto.identificacao ||
+      !Array.isArray(bruto.componentes) || !Array.isArray(bruto.pontos) ||
+      !bruto.textos || typeof bruto.textos !== "object") {
+    throw new Error("Rascunho inválido ou incompatível com esta versão.");
+  }
+  return {
+    ...novoRascunho(), ...bruto, versao: 2,
+    identificacao: { ...novoRascunho().identificacao, ...bruto.identificacao },
+    dadosTecnicos: { ...novosDadosTecnicos(), ...bruto.dadosTecnicos },
+    fotosEmergencia: Array.isArray(bruto.fotosEmergencia) ? bruto.fotosEmergencia : [],
+    fotoPlaqueta: bruto.fotoPlaqueta ?? null,
+    fotoPlaquetaEletrica: bruto.fotoPlaquetaEletrica ?? null,
+    fotoPlaquetaSeguranca: bruto.fotoPlaquetaSeguranca ?? null,
+  };
 }
