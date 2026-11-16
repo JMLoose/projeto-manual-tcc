@@ -70,6 +70,31 @@ function GaleriaImagens({ titulo, imagens, alterar, descricao }: {
   </div>;
 }
 
+/** Reordena um item, preservando seus dados e seu identificador (também usado nas marcações da imagem). */
+function moverItem<T>(itens: T[], indice: number, deslocamento: -1 | 1): T[] {
+  const destino = indice + deslocamento;
+  if (destino < 0 || destino >= itens.length) return itens;
+  const copia = [...itens];
+  [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
+  return copia;
+}
+
+function FluxogramaPreview({ etapas }: { etapas: Etapa[] }) {
+  if (!etapas.length) return <p className="helper">Adicione etapas acima para visualizar a sequência de operação.</p>;
+  return <div className="flowchart-preview" aria-label="Prévia do fluxo sequencial de operação">
+    {etapas.map((etapa, indice) => <div key={etapa.id} className="flow-unit">
+      <div className="flow-node">
+        <div className="flow-node-header"><span className="flow-number">{indice + 1}</span><strong>{etapa.titulo.trim() || `Etapa ${indice + 1} — sem título`}</strong></div>
+        {etapa.descricao.trim() ? <p>{etapa.descricao}</p> : <p className="flow-placeholder">Preencha a descrição desta tarefa.</p>}
+        {etapa.foto && <div className="flow-photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}<img src={etapa.foto.dados} alt={`Foto da etapa ${indice + 1}`}/>
+        </div>}
+      </div>
+      {indice !== etapas.length - 1 && <div className="flow-connector" aria-hidden="true">↓</div>}
+    </div>)}
+  </div>;
+}
+
 function ItemCatalogo({ id, titulo, descricao, selecionado, mudar }: {
   id: string; titulo: string; descricao: string; selecionado: boolean; mudar: (checked: boolean)=>void;
 }) {
@@ -87,13 +112,14 @@ export default function Home() {
   const [mostraEditor, setMostraEditor] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [mensagem, setMensagem] = useState("");
+  const [reposicionarPonto, setReposicionarPonto] = useState<string | null>(null);
   const importacaoRef = useRef<HTMLInputElement>(null);
 
   const alterar = (patch: Partial<Rascunho>) => setRascunho(prev => ({ ...prev, ...patch }));
   const alterarId = (campo: keyof Rascunho["identificacao"], valor: string) => setRascunho(prev => ({ ...prev, identificacao: { ...prev.identificacao, [campo]: valor } }));
   const alterarTecnico = (campo: keyof Rascunho["dadosTecnicos"], valor: string) => setRascunho(prev=>({ ...prev, dadosTecnicos: { ...prev.dadosTecnicos, [campo]: valor } }));
   const definirTexto = (cap: number, valor: string) => setRascunho(prev => ({ ...prev, textos: { ...prev.textos, [cap]: valor } }));
-  const mudarPagina = (n: number) => { setPagina(n); setMostraEditor(false); setMensagem(""); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const mudarPagina = (n: number) => { setPagina(n); setMostraEditor(false); setMensagem(""); setReposicionarPonto(null); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const data = rascunho.identificacao;
   const tecnico = rascunho.dadosTecnicos;
 
@@ -110,7 +136,7 @@ export default function Home() {
     try {
       if (arquivo.size > 35 * 1024 * 1024) throw new Error("Rascunho acima do limite de 35 MB.");
       const lido = normalizarRascunho(JSON.parse(await arquivo.text()));
-      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (incluindo compatibilidade com a Etapa 1).");
+      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (incluindo compatibilidade com as Etapas 1 e 2).");
     } catch(err) { setMensagem(err instanceof Error ? err.message : "Erro ao importar rascunho."); }
     event.target.value = "";
   };
@@ -144,13 +170,13 @@ export default function Home() {
           </button>;
         })}
       </nav>
-      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • ETAPA 2<br/>Sem banco de dados e sem IA</div>
+      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • ETAPA 3<br/>Sem banco de dados e sem IA</div>
     </aside>
 
     <main className="main-content">
       <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">● Desenvolvimento local</div></header>
 
-      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Segunda versão funcional.</strong> O Word gerado é um rascunho com os 16 capítulos e os recursos iniciais. Agora contém o catálogo de componentes com imagens e campos técnicos do capítulo 2, mas ainda não reproduz o manual integral. Textos e imagens técnicas precisam de conferência antes de uso.</span></div>
+      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Terceira versão funcional.</strong> Os capítulos 8 e 10 agora possuem mais recursos de edição e visualização. O Word é um rascunho técnico e ainda não reproduz o manual original integralmente; revise o conteúdo antes de qualquer uso oficial.</span></div>
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
@@ -223,24 +249,45 @@ export default function Home() {
         </>}
 
         {pagina===8 && <>
+          <Caixa titulo="8.1 Utilização da máquina" nota="Descrição específica">
+            <p className="helper">Descreva a utilização da máquina, suas operações principais e características relevantes, seguindo o exemplo de 8.1 no manual-base. Este texto será incluído antes da visão geral.</p>
+            <Texto descricao="Utilização e finalidade da máquina" valor={rascunho.utilizacaoMaquina} alterar={utilizacaoMaquina=>alterar({utilizacaoMaquina})}/>
+          </Caixa>
           <Caixa titulo="8.2 Visão geral da máquina" nota="Pontos numerados">
-            <p className="helper">Envie uma foto geral e clique nos locais que deseja identificar. Cada ponto criará automaticamente um subtópico 8.2.1, 8.2.2, etc., com descrição e foto própria.</p>
-            <CampoImagem titulo="Fotografia para identificar os elementos" valor={rascunho.imagemGeral} alterar={imagemGeral=>alterar({imagemGeral,pontos:imagemGeral?pontos:[]})}/>
-            {rascunho.imagemGeral && <div className="annotator" onClick={e=>{
-              if (e.target instanceof HTMLButtonElement) return;
-              const bounds=e.currentTarget.getBoundingClientRect();
-              const x=Math.min(100,Math.max(0,((e.clientX-bounds.left)/bounds.width)*100));
-              const y=Math.min(100,Math.max(0,((e.clientY-bounds.top)/bounds.height)*100));
-              alterar({pontos:[...pontos,{id:crypto.randomUUID(),x,y,titulo:"",descricao:"",foto:null}]});
-            }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}<img src={rascunho.imagemGeral.dados} alt="Visão geral para marcação" />
-              {pontos.map((p,i)=><button key={p.id} type="button" className="marker" style={{left:`${p.x}%`,top:`${p.y}%`}} title={p.titulo || `Ponto ${i+1}`} onClick={e=>e.stopPropagation()}>{i+1}</button>)}
-            </div>}
+            <p className="helper">Adicione uma fotografia e clique sobre ela para marcar cada elemento. Use “Reposicionar” junto ao elemento para mudar o local de um marcador já criado, sem perder seu texto ou sua foto.</p>
+            <CampoImagem titulo="Fotografia para identificar os elementos" valor={rascunho.imagemGeral} alterar={imagemGeral=>{alterar({imagemGeral,pontos:imagemGeral?pontos:[]});setReposicionarPonto(null)}}/>
+            {rascunho.imagemGeral && <>
+              <p className="marker-hint">{reposicionarPonto ? "Clique no novo local da foto para mover o marcador selecionado." : "Clique na foto para criar um novo ponto numerado."}</p>
+              {reposicionarPonto && <button className="btn btn-secondary btn-small" onClick={()=>setReposicionarPonto(null)}>Cancelar reposicionamento</button>}
+              <div className="annotator" onClick={e=>{
+                if (e.target instanceof HTMLButtonElement) return;
+                const bounds=e.currentTarget.getBoundingClientRect();
+                const x=Math.min(100,Math.max(0,((e.clientX-bounds.left)/bounds.width)*100));
+                const y=Math.min(100,Math.max(0,((e.clientY-bounds.top)/bounds.height)*100));
+                if (reposicionarPonto) { alterar({pontos:pontos.map(p=>p.id===reposicionarPonto?{...p,x,y}:p)});setReposicionarPonto(null); }
+                else alterar({pontos:[...pontos,{id:crypto.randomUUID(),x,y,titulo:"",descricao:"",foto:null}]});
+              }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}<img src={rascunho.imagemGeral.dados} alt="Visão geral para marcação" />
+                {pontos.map((p,i)=><button key={p.id} type="button" className={`marker ${reposicionarPonto===p.id?"marker-active":""}`} style={{left:`${p.x}%`,top:`${p.y}%`}} title={`${p.titulo || `Ponto ${i+1}`} — clique para reposicionar`} onClick={e=>{e.stopPropagation();setReposicionarPonto(p.id)}}>{i+1}</button>)}
+              </div>
+            </>}
           </Caixa>
           <Caixa titulo="Elementos identificados" nota={`${pontos.length} pontos`}>
-            {pontos.length===0 && <p className="helper">Nenhum ponto ainda. Adicione uma fotografia e clique sobre ela, ou use o botão abaixo.</p>}
-            {pontos.map((p,i)=><div className="repeat" key={p.id}><div className="repeat-top"><strong>8.2.{i+1} — Ponto {i+1}</strong><button className="btn btn-danger btn-small" onClick={()=>alterar({pontos:pontos.filter(v=>v.id!==p.id)})}>Excluir</button></div><Campo titulo="Nome do elemento" valor={p.titulo} mudar={titulo=>atualizarPonto(p.id,{titulo})}/><Texto descricao="Descrição técnica" valor={p.descricao} alterar={descricao=>atualizarPonto(p.id,{descricao})}/><CampoImagem titulo="Fotografia deste elemento" valor={p.foto} alterar={foto=>atualizarPonto(p.id,{foto})}/></div>)}
+            {pontos.length===0 && <p className="helper">Nenhum ponto cadastrado. Envie uma foto e clique sobre ela, ou use o botão abaixo. Cada ponto corresponde a um subtópico 8.2.1, 8.2.2 etc.</p>}
+            {pontos.map((p,i)=><div className="repeat" key={p.id}>
+              <div className="repeat-top"><strong>8.2.{i+1} — {p.titulo || `Ponto ${i+1}`}</strong><div className="repeat-controls">
+                <button className="btn btn-secondary btn-small" disabled={i===0} onClick={()=>alterar({pontos:moverItem(pontos,i,-1)})} title="Mover elemento para cima">↑</button>
+                <button className="btn btn-secondary btn-small" disabled={i===pontos.length-1} onClick={()=>alterar({pontos:moverItem(pontos,i,1)})} title="Mover elemento para baixo">↓</button>
+                <button className="btn btn-secondary btn-small" disabled={!rascunho.imagemGeral} onClick={()=>setReposicionarPonto(p.id)}>Reposicionar</button>
+                <button className="btn btn-danger btn-small" onClick={()=>{alterar({pontos:pontos.filter(v=>v.id!==p.id)});if(reposicionarPonto===p.id)setReposicionarPonto(null)}}>Excluir</button>
+              </div></div>
+              <Campo titulo="Nome do elemento" valor={p.titulo} mudar={titulo=>atualizarPonto(p.id,{titulo})}/>
+              <Texto descricao="Descrição técnica" valor={p.descricao} alterar={descricao=>atualizarPonto(p.id,{descricao})}/>
+              <CampoImagem titulo="Fotografia deste elemento" valor={p.foto} alterar={foto=>atualizarPonto(p.id,{foto})}/>
+              {(!p.titulo.trim() || !p.descricao.trim() || !p.foto) && <p className="field-help">Pendente: preencha nome, descrição e fotografia para concluir este subtópico.</p>}
+            </div>)}
             <button className="btn btn-secondary" onClick={()=>alterar({pontos:[...pontos,{id:crypto.randomUUID(),x:50,y:50,titulo:"",descricao:"",foto:null}]})}>＋ Adicionar elemento manualmente</button>
+            <p className="helper" style={{marginTop:12}}>Ao mudar a ordem dos elementos, a numeração dos marcadores e subtópicos será atualizada no Word.</p>
           </Caixa>
         </>}
 
@@ -253,10 +300,27 @@ export default function Home() {
           <button className="btn btn-secondary btn-small" onClick={()=>mudarPagina(1)}>Alterar seleção no capítulo 1</button>
         </Caixa>}
 
-        {pagina===10 && <Caixa titulo="10.2 Passos de operação" nota="Etapas dinâmicas"><p className="helper">Cadastre as etapas de operação na ordem desejada. Cada uma recebe título, descrição e foto. O fluxograma gráfico completo será desenvolvido em uma etapa posterior.</p>
-          {etapas.map((etapa,i)=><div className="repeat" key={etapa.id}><div className="repeat-top"><strong>Etapa {i+1}</strong><div className="repeat-controls"><button className="btn btn-secondary btn-small" disabled={i===0} onClick={()=>{const a=[...etapas];[a[i-1],a[i]]=[a[i],a[i-1]];alterar({etapasOperacao:a});}}>↑</button><button className="btn btn-secondary btn-small" disabled={i===etapas.length-1} onClick={()=>{const a=[...etapas];[a[i],a[i+1]]=[a[i+1],a[i]];alterar({etapasOperacao:a});}}>↓</button><button className="btn btn-danger btn-small" onClick={()=>alterar({etapasOperacao:etapas.filter(v=>v.id!==etapa.id)})}>Excluir</button></div></div><Campo titulo="Título da tarefa" valor={etapa.titulo} mudar={titulo=>atualizarEtapa(etapa.id,{titulo})}/><Texto valor={etapa.descricao} alterar={descricao=>atualizarEtapa(etapa.id,{descricao})}/><CampoImagem titulo="Foto da etapa" valor={etapa.foto} alterar={foto=>atualizarEtapa(etapa.id,{foto})}/></div>)}
-          <button className="btn btn-secondary" onClick={()=>alterar({etapasOperacao:[...etapas,{id:crypto.randomUUID(),titulo:"",descricao:"",foto:null}]})}>＋ Adicionar etapa da operação</button>
-        </Caixa>}
+        {pagina===10 && <>
+          <Caixa titulo="10.2 Operação da máquina" nota="Etapas dinâmicas">
+            <p className="helper">Cadastre as tarefas na sequência real de operação: título, descrição e foto. Use as setas para reordenar. A prévia mostra o fluxo em sequência; o Word exporta cada etapa com texto e fotografia editáveis, conectadas por setas.</p>
+            {etapas.map((etapa,i)=><div className="repeat" key={etapa.id}>
+              <div className="repeat-top"><strong>Etapa {i+1} — {etapa.titulo || "Sem título"}</strong><div className="repeat-controls">
+                <button className="btn btn-secondary btn-small" disabled={i===0} onClick={()=>alterar({etapasOperacao:moverItem(etapas,i,-1)})}>↑</button>
+                <button className="btn btn-secondary btn-small" disabled={i===etapas.length-1} onClick={()=>alterar({etapasOperacao:moverItem(etapas,i,1)})}>↓</button>
+                <button className="btn btn-danger btn-small" onClick={()=>alterar({etapasOperacao:etapas.filter(v=>v.id!==etapa.id)})}>Excluir</button>
+              </div></div>
+              <Campo titulo="Título da tarefa" valor={etapa.titulo} mudar={titulo=>atualizarEtapa(etapa.id,{titulo})}/>
+              <Texto descricao="Descrição do procedimento" valor={etapa.descricao} alterar={descricao=>atualizarEtapa(etapa.id,{descricao})}/>
+              <CampoImagem titulo="Foto da etapa" valor={etapa.foto} alterar={foto=>atualizarEtapa(etapa.id,{foto})}/>
+              {(!etapa.titulo.trim() || !etapa.descricao.trim() || !etapa.foto) && <p className="field-help">Pendente: título, descrição e fotografia compõem o procedimento completo.</p>}
+            </div>)}
+            <button className="btn btn-secondary" onClick={()=>alterar({etapasOperacao:[...etapas,{id:crypto.randomUUID(),titulo:"",descricao:"",foto:null}]})}>＋ Adicionar etapa de operação</button>
+          </Caixa>
+          <Caixa titulo="Prévia do fluxograma de operação" nota={`${etapas.length} etapas`}>
+            <p className="helper">Fluxo sequencial simples (início → etapas → fim). Ramificações de decisão, alarmes e condições especiais serão definidas numa versão posterior.</p>
+            <FluxogramaPreview etapas={etapas}/>
+          </Caixa>
+        </>}
 
         {pagina===13 && <EditorRegistros titulo="Problemas conhecidos" dica="Campos provisórios: título, descrição e fotografia." itens={rascunho.registros13} mudar={registros13=>alterar({registros13})}/>}
         {pagina===14 && <EditorRegistros titulo="Manutenção" dica="Campos provisórios: os planos de manutenção serão estruturados com mais detalhes depois." itens={rascunho.registros14} mudar={registros14=>alterar({registros14})}/>}

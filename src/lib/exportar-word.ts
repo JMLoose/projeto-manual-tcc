@@ -188,8 +188,13 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       }
     }
     if (n === 8) {
-      titulo2("8.2 Visão geral da máquina");
+      if (r.utilizacaoMaquina?.trim()) {
+        titulo2("8.1 Utilização da máquina");
+        texto(r.utilizacaoMaquina);
+      }
+      if (geralNumerada || r.pontos.length) titulo2("8.2 Visão geral da máquina");
       figura(geralNumerada, "Visão geral com pontos de identificação");
+      if (r.pontos.length) tabelaDados(r.pontos.map((p, i) => [`Ponto ${i+1}`, p.titulo || `Elemento ${i+1}`]));
       r.pontos.forEach((p, i) => {
         titulo3(`8.2.${i+1} ${p.titulo || `Elemento ${i+1}`}`);
         if (p.descricao.trim()) texto(p.descricao);
@@ -204,12 +209,24 @@ export async function exportarWord(r: Rascunho): Promise<void> {
         figura(imagensPadrao.get(item.imagem) ?? null, item.legenda);
       });
     }
-    if (n === 10) {
+    if (n === 10 && r.etapasOperacao.length) {
       titulo2("10.2 Operação da máquina");
+      blocos.push(new Paragraph({ text: "Fluxo sequencial de operação", alignment: AlignmentType.CENTER,
+        spacing: { before: 100, after: 180 } }));
       r.etapasOperacao.forEach((etapa, i) => {
         titulo3(`10.2.${i+1} ${etapa.titulo || `Etapa ${i+1}`}`);
-        if (etapa.descricao.trim()) texto(etapa.descricao);
-        figura(etapa.foto, etapa.titulo || `Etapa ${i+1}`);
+        const descricao = etapa.descricao.trim() || "[Descrição da etapa pendente]";
+        blocos.push(new Table({ width: { size: 9150, type: WidthType.DXA }, rows: [
+          new TableRow({ children: [new TableCell({ shading: { fill: "EFF8FC" },
+            children: [
+              new Paragraph({ children: [new TextRun({ text: `ETAPA ${i+1} — ${etapa.titulo || "Sem título"}`, bold: true, color: "003B58" })], spacing: { after: 90 } }),
+              ...descricao.split(/\n\s*\n/).filter(Boolean).map(paragrafo=>new Paragraph({ text: paragrafo.replace(/\n/g," "), alignment: AlignmentType.JUSTIFIED, spacing: { after: 95 } })),
+            ],
+          })] }),
+        ] }));
+        figura(etapa.foto, `Etapa ${i+1} - ${etapa.titulo || "Procedimento de operação"}`);
+        if (i < r.etapasOperacao.length - 1) blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 90, after: 100 },
+          children: [new TextRun({ text: "↓", bold: true, size: 32, color: "167E9B" })] }));
       });
     }
     if (n === 13 || n === 14 || n === 15 || n === 16) {

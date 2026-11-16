@@ -60,7 +60,7 @@ export type Etapa = { id: string; titulo: string; descricao: string; foto: Image
 export type Registro = { id: string; titulo: string; descricao: string; foto: Imagem | null };
 
 export type Rascunho = {
-  versao: 2;
+  versao: 3;
   identificacao: {
     nome: string; codigo: string; fabricante: string; modelo: string;
     serie: string; patrimonio: string; revisao: string; data: string; idioma: string;
@@ -76,6 +76,7 @@ export type Rascunho = {
   componentes: string[];
   textos: Record<string, string>;
   imagemGeral: Imagem | null;
+  utilizacaoMaquina: string;
   pontos: Ponto[];
   etapasOperacao: Etapa[];
   registros13: Registro[];
@@ -86,11 +87,11 @@ export type Rascunho = {
 
 export function novoRascunho(): Rascunho {
   return {
-    versao: 2,
+    versao: 3,
     identificacao: { nome: "", codigo: "", fabricante: "", modelo: "", serie: "", patrimonio: "", revisao: "R00", data: new Date().toISOString().slice(0, 10), idioma: "Português" },
     dadosTecnicos: novosDadosTecnicos(), fotoPlaqueta: null, fotoPlaquetaEletrica: null, fotoPlaquetaSeguranca: null, fotosEmergencia: [],
     fotoCapa: null, adesivos: [], fotoIntervencao: null, componentes: [], textos: {},
-    imagemGeral: null, pontos: [], etapasOperacao: [], registros13: [], registros14: [], documentos: [], anexos: [],
+    imagemGeral: null, utilizacaoMaquina: "", pontos: [], etapasOperacao: [], registros13: [], registros14: [], documentos: [], anexos: [],
   };
 }
 
@@ -102,19 +103,20 @@ export function novoRegistro(): Registro {
   return { id: crypto.randomUUID(), titulo: "", descricao: "", foto: null };
 }
 
-/** Abre também rascunhos da Etapa 1 sem perder seus dados. */
+/** Abre rascunhos das Etapas 1 e 2, acrescentando os campos novos sem apagar os existentes. */
 export function normalizarRascunho(valor: unknown): Rascunho {
   if (!valor || typeof valor !== "object") throw new Error("Arquivo JSON inválido.");
   const bruto = valor as Partial<Rascunho> & { versao?: number };
-  if (![1, 2].includes(bruto.versao ?? -1) || !bruto.identificacao ||
+  if (![1, 2, 3].includes(bruto.versao ?? -1) || !bruto.identificacao ||
       !Array.isArray(bruto.componentes) || !Array.isArray(bruto.pontos) ||
       !bruto.textos || typeof bruto.textos !== "object") {
     throw new Error("Rascunho inválido ou incompatível com esta versão.");
   }
   return {
-    ...novoRascunho(), ...bruto, versao: 2,
+    ...novoRascunho(), ...bruto, versao: 3,
     identificacao: { ...novoRascunho().identificacao, ...bruto.identificacao },
     dadosTecnicos: { ...novosDadosTecnicos(), ...bruto.dadosTecnicos },
+    utilizacaoMaquina: typeof bruto.utilizacaoMaquina === "string" ? bruto.utilizacaoMaquina : "",
     fotosEmergencia: Array.isArray(bruto.fotosEmergencia) ? bruto.fotosEmergencia : [],
     fotoPlaqueta: bruto.fotoPlaqueta ?? null,
     fotoPlaquetaEletrica: bruto.fotoPlaquetaEletrica ?? null,
