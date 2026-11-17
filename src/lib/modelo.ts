@@ -63,8 +63,17 @@ export type Registro = { id: string; titulo: string; descricao: string; foto: Im
 export type Borne = { id: string; numero: string; cor: string; designacao: string };
 export type RotinaLimpeza = { id: string; momento: string; atividade: string; periodicidade: string };
 
+/** Subtópico variável dos modos de operação e do ciclo automático. */
+export type SubtopicoOperacao = Registro;
+/** Bloco do fluxograma do ciclo automático (10.6), separado do passo a passo de 10.2. */
+export type EtapaCiclo = { id: string; titulo: string; descricao: string };
+/** Referências externas; QR gerado localmente, apenas quando a URL é válida. */
+export type DocumentoApoio = Registro & { url: string; gerarQr: boolean };
+/** Relação de anexos, sem tentar embutir PDFs/arquivos externos no DOCX nesta etapa. */
+export type Anexo = Registro & { tipo: string; referencia: string };
+
 export type Rascunho = {
-  versao: 4;
+  versao: 5;
   identificacao: {
     nome: string; codigo: string; fabricante: string; modelo: string;
     serie: string; patrimonio: string; revisao: string; data: string; idioma: string;
@@ -85,8 +94,14 @@ export type Rascunho = {
   etapasOperacao: Etapa[];
   registros13: Registro[];
   registros14: Registro[];
-  documentos: Registro[];
-  anexos: Registro[];
+  documentos: DocumentoApoio[];
+  anexos: Anexo[];
+  subtopicosModoManual: SubtopicoOperacao[];
+  subtopicosModoAutomatico: SubtopicoOperacao[];
+  subtopicosCiclo: SubtopicoOperacao[];
+  etapasCiclo: EtapaCiclo[];
+  fotoResetAlarmes: Imagem | null;
+  telasManutencao: Imagem[];
   textosSecoes: Record<string, string>;
   bornesAlimentacao: Borne[];
   rotinaLimpeza: RotinaLimpeza[];
@@ -96,11 +111,13 @@ export type Rascunho = {
 
 export function novoRascunho(): Rascunho {
   return {
-    versao: 4,
+    versao: 5,
     identificacao: { nome: "", codigo: "", fabricante: "", modelo: "", serie: "", patrimonio: "", revisao: "R00", data: new Date().toISOString().slice(0, 10), idioma: "Português" },
     dadosTecnicos: novosDadosTecnicos(), fotoPlaqueta: null, fotoPlaquetaEletrica: null, fotoPlaquetaSeguranca: null, fotosEmergencia: [],
     fotoCapa: null, adesivos: [], fotoIntervencao: null, componentes: [], textos: {},
     imagemGeral: null, utilizacaoMaquina: "", pontos: [], etapasOperacao: [], registros13: [], registros14: [], documentos: [], anexos: [],
+    subtopicosModoManual: [], subtopicosModoAutomatico: [], subtopicosCiclo: [], etapasCiclo: [],
+    fotoResetAlarmes: null, telasManutencao: [],
     textosSecoes: {}, bornesAlimentacao: BORNES_PADRAO.map(x=>({...x})),
     rotinaLimpeza: ROTINA_LIMPEZA_PADRAO.map(x=>({...x})), fotoChaveLigada: null, fotoChaveDesligada: null,
   };
@@ -114,21 +131,41 @@ export function textoDaSecao(r: Rascunho, chave: string): string {
   return r.textosSecoes?.[chave] ?? SECOES_TECNICAS[chave]?.texto ?? "";
 }
 
+export function novoDocumentoApoio(): DocumentoApoio {
+  return { ...novoRegistro(), url: "", gerarQr: true };
+}
+
+export function novoAnexo(): Anexo {
+  return { ...novoRegistro(), tipo: "Outro", referencia: "" };
+}
+
+export function novaEtapaCiclo(): EtapaCiclo {
+  return { id: crypto.randomUUID(), titulo: "", descricao: "" };
+}
+
 export function novoRegistro(): Registro {
   return { id: crypto.randomUUID(), titulo: "", descricao: "", foto: null };
 }
 
-/** Abre rascunhos das Etapas 1, 2 e 3 sem apagar o conteúdo previamente cadastrado. */
+/** Abre rascunhos das Etapas 1 a 4 sem apagar informações já cadastradas. */
 export function normalizarRascunho(valor: unknown): Rascunho {
   if (!valor || typeof valor !== "object") throw new Error("Arquivo JSON inválido.");
   const bruto = valor as Partial<Rascunho> & { versao?: number };
-  if (![1, 2, 3, 4].includes(bruto.versao ?? -1) || !bruto.identificacao ||
+  if (![1, 2, 3, 4, 5].includes(bruto.versao ?? -1) || !bruto.identificacao ||
       !Array.isArray(bruto.componentes) || !Array.isArray(bruto.pontos) ||
       !bruto.textos || typeof bruto.textos !== "object") {
     throw new Error("Rascunho inválido ou incompatível com esta versão.");
   }
   return {
-    ...novoRascunho(), ...bruto, versao: 4,
+    ...novoRascunho(), ...bruto, versao: 5,
+    documentos: Array.isArray(bruto.documentos) ? bruto.documentos.map(d=>({ ...d, url: d.url ?? "", gerarQr: d.gerarQr ?? true })) : [],
+    anexos: Array.isArray(bruto.anexos) ? bruto.anexos.map(a=>({ ...a, tipo: a.tipo ?? "Outro", referencia: a.referencia ?? "" })) : [],
+    subtopicosModoManual: Array.isArray(bruto.subtopicosModoManual) ? bruto.subtopicosModoManual : [],
+    subtopicosModoAutomatico: Array.isArray(bruto.subtopicosModoAutomatico) ? bruto.subtopicosModoAutomatico : [],
+    subtopicosCiclo: Array.isArray(bruto.subtopicosCiclo) ? bruto.subtopicosCiclo : [],
+    etapasCiclo: Array.isArray(bruto.etapasCiclo) ? bruto.etapasCiclo : [],
+    fotoResetAlarmes: bruto.fotoResetAlarmes ?? null,
+    telasManutencao: Array.isArray(bruto.telasManutencao) ? bruto.telasManutencao : [],
     identificacao: { ...novoRascunho().identificacao, ...bruto.identificacao },
     dadosTecnicos: { ...novosDadosTecnicos(), ...bruto.dadosTecnicos },
     utilizacaoMaquina: typeof bruto.utilizacaoMaquina === "string" ? bruto.utilizacaoMaquina : "",

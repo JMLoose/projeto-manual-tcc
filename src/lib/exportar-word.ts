@@ -59,7 +59,7 @@ export async function exportarWord(r: Rascunho): Promise<void> {
   const D = await import("docx");
   const {
     Document, Packer, Paragraph, TextRun, HeadingLevel, TableOfContents, ImageRun,
-    AlignmentType, Header, Footer, PageNumber, BorderStyle, Table, TableRow, TableCell, WidthType,
+    AlignmentType, Header, Footer, PageNumber, BorderStyle, Table, TableRow, TableCell, WidthType, ExternalHyperlink,
   } = D;
   type Bloco = InstanceType<typeof Paragraph> | InstanceType<typeof TableOfContents> | InstanceType<typeof Table>;
   const blocos: Bloco[] = [];
@@ -136,6 +136,17 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 180 }, children: [new TextRun({ text: `Figura ${numeroFigura} - ${descricao}`, italics: true, size: 18 })] }));
   };
 
+  const urlValida = (url: string): boolean => {
+    try { return ["http:", "https:"].includes(new URL(url).protocol); } catch { return false; }
+  };
+  /** O QR Code é gerado no navegador, sem serviços externos (npm install qrcode). */
+  const qrLocal = async (url: string): Promise<Imagem> => {
+    const modulo = await import("qrcode");
+    const qr = modulo.default ?? modulo;
+    const dados = await qr.toDataURL(url, { width: 250, margin: 1, errorCorrectionLevel: "M" });
+    return { id: crypto.randomUUID(), nome: "qr-code.png", dados, largura: 250, altura: 250 };
+  };
+
   // Capa e identificação: conteúdo demonstrativo; identidade gráfica será refinada.
   blocos.push(new Paragraph({ text: "MANUAL DE OPERAÇÃO E MANUTENÇÃO", alignment: AlignmentType.CENTER, spacing: { before: 1100, after: 500 } }));
   blocos.push(new Paragraph({ text: r.identificacao.nome || "MÁQUINA NÃO IDENTIFICADA", alignment: AlignmentType.CENTER, heading: HeadingLevel.TITLE, spacing: { after: 350 } }));
@@ -157,7 +168,7 @@ export async function exportarWord(r: Rascunho): Promise<void> {
   for (let n = 1; n <= 16; n++) {
     titulo1(`${n} ${CAPITULOS[n-1].toUpperCase()}`);
     // Para capítulos estruturados, não repita o texto introdutório parcial da Etapa 3.
-    const estruturado = [6, 7, 11, 12].includes(n);
+    const estruturado = [6, 7, 11, 12, 15, 16].includes(n);
     const conteudo = textoDoCapitulo(r, n);
     if (!estruturado && conteudo.trim()) texto(conteudo);
     if (estruturado && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
@@ -265,9 +276,11 @@ export async function exportarWord(r: Rascunho): Promise<void> {
         figura(imagensPadrao.get(item.imagem) ?? null, item.legenda);
       });
     }
-    if (n === 10 && r.etapasOperacao.length) {
+    if (n === 10) {
+      titulo2("10.1 EPIs");
+      texto(textoDaSecao(r, "10.1"));
       titulo2("10.2 Operação da máquina");
-      blocos.push(new Paragraph({ text: "Fluxo sequencial de operação", alignment: AlignmentType.CENTER,
+      if (r.etapasOperacao.length) blocos.push(new Paragraph({ text: "Fluxo sequencial de operação", alignment: AlignmentType.CENTER,
         spacing: { before: 100, after: 180 } }));
       r.etapasOperacao.forEach((etapa, i) => {
         titulo3(`10.2.${i+1} ${etapa.titulo || `Etapa ${i+1}`}`);
@@ -284,16 +297,80 @@ export async function exportarWord(r: Rascunho): Promise<void> {
         if (i < r.etapasOperacao.length - 1) blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 90, after: 100 },
           children: [new TextRun({ text: "↓", bold: true, size: 32, color: "167E9B" })] }));
       });
+      titulo2("10.3 Resetando alarmes");
+      texto(textoDaSecao(r, "10.3"));
+      figura(r.fotoResetAlarmes, "Resetando alarmes");
+      const subtopicos = (prefixo: string, itens: typeof r.subtopicosModoManual) => {
+        itens.forEach((item, i)=>{
+          titulo3(`${prefixo}.${i+1} ${item.titulo || `Procedimento ${i+1}`}`);
+          if (item.descricao.trim()) texto(item.descricao);
+          figura(item.foto, item.titulo || `Procedimento ${i+1}`);
+        });
+      };
+      titulo2("10.4 Modo manual");
+      texto(textoDaSecao(r, "10.4"));
+      subtopicos("10.4", r.subtopicosModoManual);
+      titulo2("10.5 Operando no modo automático");
+      texto(textoDaSecao(r, "10.5"));
+      subtopicos("10.5", r.subtopicosModoAutomatico);
+      titulo2("10.6 Ciclo automático");
+      texto(textoDaSecao(r, "10.6"));
+      if (r.etapasCiclo.length) {
+        blocos.push(new Paragraph({ text: "Sequência das etapas do ciclo automático", spacing: { before: 180, after: 120 } }));
+        r.etapasCiclo.forEach((etapa,i)=>{
+          blocos.push(new Table({ width:{ size:9150, type:WidthType.DXA }, rows:[new TableRow({ children:[new TableCell({ shading:{fill:"EFF8FC"},children:[
+            new Paragraph({ children:[new TextRun({ text:`${i+1}. ${etapa.titulo || `Etapa ${i+1}`}`, bold:true,color:"003B58" })] }),
+            new Paragraph({ text:etapa.descricao || "[Descrição não informada]", spacing:{after:70} }),
+          ] })] })] }));
+          if(i<r.etapasCiclo.length-1) blocos.push(new Paragraph({ alignment:AlignmentType.CENTER,children:[new TextRun({text:"↓",size:30,color:"167E9B"})],spacing:{before:70,after:70} }));
+        });
+      }
+      subtopicos("10.6",r.subtopicosCiclo);
     }
-    if (n === 13 || n === 14 || n === 15 || n === 16) {
-      const registros = n === 13 ? r.registros13 : n === 14 ? r.registros14 : n === 15 ? r.documentos : r.anexos;
+    if (n === 13 || n === 14) {
+      const registros = n === 13 ? r.registros13 : r.registros14;
       registros.forEach((item, i) => {
         titulo2(`${n}.${i + 1} ${item.titulo || `Registro ${i + 1}`}`);
         if (item.descricao.trim()) texto(item.descricao);
         figura(item.foto, item.titulo || `Registro ${i+1}`);
       });
     }
-    if ([4, 8, 10, 13, 14, 15, 16].includes(n) && !r.textos[String(n)]) {
+    if (n === 15) {
+      texto(textoDaSecao(r, "15"));
+      for (const item of r.documentos) {
+        blocos.push(new Paragraph({ spacing:{before:180,after:100}, children:[new TextRun({text:item.titulo || "Documento de apoio",bold:true,color:"003B58"})] }));
+        if (item.descricao.trim()) texto(item.descricao);
+        const url = item.url.trim();
+        if (urlValida(url)) {
+          blocos.push(new Paragraph({ children:[new ExternalHyperlink({ link:url, children:[new TextRun({text:url,style:"Hyperlink",color:"0563C1",underline:{color:"0563C1"}})] })], spacing:{after:100} }));
+          if (item.gerarQr) figura(await qrLocal(url), `QR Code — ${item.titulo || "Documento de apoio"}`, 155);
+        } else if (url) {
+          blocos.push(new Paragraph({ text:`URL inválida (revisar): ${url}`,spacing:{after:130} }));
+        }
+        figura(item.foto, item.titulo || "Documento de apoio");
+      }
+      titulo2("15.1 Telas de configuração de manutenção");
+      texto(textoDaSecao(r,"15.1"));
+      r.telasManutencao.forEach((foto,i)=>figura(foto,`Tela de manutenção ${i+1}`));
+    }
+    if (n === 16) {
+      texto(textoDaSecao(r,"16"));
+      if (r.anexos.length) {
+        tabelaTresColunas(["Tipo do documento","Documento","Referência / código"],
+          r.anexos.map(a=>[a.tipo || "Outro",a.titulo || "Sem título",a.referencia || "—"]));
+        r.anexos.forEach((item,i)=>{
+          if(item.descricao.trim()) {
+            blocos.push(new Paragraph({ children:[new TextRun({text:`Anexo ${i+1}: `,bold:true}),new TextRun(item.descricao)] }));
+          }
+          figura(item.foto, item.titulo || `Anexo ${i+1}`);
+        });
+      }
+    }
+    if ([15,16].includes(n) && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
+      blocos.push(new Paragraph({children:[new TextRun({text:"Observações adicionais preservadas do rascunho anterior",bold:true})]}));
+      texto(r.textos[String(n)]);
+    }
+    if ([4, 8, 13, 14].includes(n) && !r.textos[String(n)]) {
       blocos.push(new Paragraph({ children: [new TextRun({ text: "[Seção em desenvolvimento: conferir integralmente o manual-base antes do uso técnico.]", color: "9B6B16", italics: true, size: 18 })], spacing: { after: 140 } }));
     }
   }

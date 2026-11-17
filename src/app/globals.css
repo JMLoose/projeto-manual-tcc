@@ -142,3 +142,12 @@ h3 { font-size:16px; color:var(--navy); margin:0; font-weight:700; }
 .legacy-note { padding:12px 14px; margin-top:15px; background:#fff9e9; border:1px solid #f1d99d; border-radius:8px; }
 .legacy-note strong { display:block; font-size:12px; margin-bottom:10px; }
 @media (max-width:750px) { .section-editor-head { align-items:flex-start; flex-direction:column; } }
+
+/* Etapa 5: documentos de apoio, ciclo automático e lista de anexos. */
+.field select { width:100%; border:1px solid #d5e0e6; border-radius:7px; background:white; color:#253847; padding:11px 12px; font-size:13px; }
+.qr-option { margin:12px 0; background:#f8fbfd; font-size:12px; color:#325266; align-items:center; }
+.cycle-preview { margin:18px 0 0; border:1px solid #dfebf0; padding:15px; border-radius:9px; background:#f7fbfd; font-size:12px; }
+.cycle-steps { display:flex; gap:7px; flex-wrap:wrap; margin-top:12px; align-items:center; }
+.cycle-step { border:1px solid #a7d2e0; background:white; padding:10px; border-radius:7px; display:inline-flex; gap:8px; align-items:center; color:#164b62; }
+.cycle-step span { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#086389; color:white; font-weight:800; }
+.cycle-step b { color:#1383a2; margin-left:4px; }

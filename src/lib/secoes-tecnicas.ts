@@ -4,6 +4,39 @@
  * Revisão e aprovação técnica são necessárias antes de uso oficial.
  */
 export const SECOES_TECNICAS: Record<string, { titulo: string; texto: string }> = {
+  "10.1": {
+    titulo: "Equipamentos de proteção individual (EPIs)",
+    texto: "EPIs são dispositivos ou acessórios de uso individual destinados à proteção do trabalhador contra riscos à saúde e à integridade física durante a execução de suas atividades. O uso adequado dos EPIs é obrigatório e regulamentado pela NR-6.\n\n• Óculos de proteção\n• Protetores auriculares\n• Luvas de segurança\n• Calçados de segurança\n• Creme protetor para as mãos\n\nSEGURANÇA! É responsabilidade do trabalhador utilizar os EPIs fornecidos corretamente, conservá-los e comunicar qualquer irregularidade. Verifique a adequação dos EPIs à avaliação de riscos da máquina."
+  },
+  "10.3": {
+    titulo: "Resetando alarmes",
+    texto: "NOTA! Acompanhe os alarmes com as equipes de produção e manutenção.\n\nNOTA! Alguns alarmes serão resetados automaticamente quando resolvidos; outros precisarão de um comando para serem resetados. Verificar as orientações do fabricante e o funcionamento específico da máquina."
+  },
+  "10.4": {
+    titulo: "Modo manual",
+    texto: "ATENÇÃO! Somente pessoas devidamente treinadas e habilitadas devem operar este equipamento.\n\nPERIGO! Os movimentos e energias desta máquina podem provocar lesões severas e fatais se operada sob condições perigosas.\n\nPara movimentar elementos da máquina no modo manual, as condições de alarme devem estar ausentes, incluindo botões de emergência pressionados. Descreva nos subtópicos abaixo os movimentos disponíveis nesta máquina."
+  },
+  "10.5": {
+    titulo: "Operando no modo automático",
+    texto: "Antes da operação em modo automático, confirme a ausência de alarmes e o atendimento das condições de segurança e de preparação especificadas para a máquina. Detalhe nos subtópicos abaixo os procedimentos, comandos e pré-requisitos específicos do equipamento."
+  },
+  "10.6": {
+    titulo: "Ciclo automático",
+    texto: "O ciclo automático realiza operações sequenciais de acordo com as condições e os parâmetros estabelecidos para a máquina. Registre abaixo a ordem real das operações, a descrição do ciclo e eventuais procedimentos específicos de pausa ou retomada."
+  },
+  "15": {
+    titulo: "Documentos de apoio",
+    texto: "Esta seção apresenta referências de manuais e documentos de apoio relacionados aos componentes da máquina.\n\nNOTA! Os acessos por QR Code foram gerados na criação deste manual. Caso o responsável pelo conteúdo altere o endereço, o QR Code poderá deixar de funcionar."
+  },
+  "15.1": {
+    titulo: "Telas de configuração de manutenção",
+    texto: "Nessas telas se encontram os parâmetros de manutenção da máquina.\n\nATENÇÃO! O acesso às telas de manutenção pode ser protegido por senha. Os parâmetros devem ser alterados apenas por pessoal autorizado e capacitado."
+  },
+  "16": {
+    titulo: "Lista de anexos",
+    texto: "Abaixo está a relação dos documentos encaminhados junto com a máquina. Esses documentos são complementares e auxiliam a compreensão de seu funcionamento, operação, manutenção e segurança."
+  },
+
   "6.1": {
     titulo: "Montagem e instalação da máquina",
     texto: "Para a instalação da máquina, o cliente deve preparar o local com o piso plano e nivelado. É recomendado manter uma distância de 500 mm entre paredes e a estrutura da máquina. A alimentação elétrica deverá atender aos dados descritos neste manual.\n\nNOTA! Seguir os passos da NR-12.2.4: os pisos dos locais de trabalho onde se instalam máquinas e equipamentos e das áreas de circulação devem ser resistentes às cargas a que estão sujeitos e não devem oferecer riscos de acidentes.\n\nA montagem da máquina e o comissionamento inicial são realizados pelos profissionais dos departamentos de Desenvolvimento de Máquinas e Ferramentas e Fabricação de Máquinas e Ferramentas.\n\nMediante a montagem e o funcionamento, será efetuado o treinamento da equipe requerente. A entrega final se dá pela montagem, funcionamento e treinamento.\n\nPERIGO! A montagem e a instalação da máquina devem ser realizadas somente por profissionais treinados e autorizados."
