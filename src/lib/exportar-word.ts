@@ -1,4 +1,4 @@
-import { CAPITULOS, COMPONENTES_SEGURANCA, SINALIZADORAS, textoDoCapitulo, type Imagem, type Rascunho } from "./modelo";
+import { CAPITULOS, COMPONENTES_SEGURANCA, SINALIZADORAS, TEXTOS_BASE, textoDoCapitulo, textoDaSecao, type Imagem, type Rascunho } from "./modelo";
 import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "./catalogo";
 
 // Geração inteiramente no navegador: não envia dados a servidores nem precisa de banco.
@@ -75,7 +75,14 @@ export async function exportarWord(r: Rascunho): Promise<void> {
   let numeroFigura = 0;
   const texto = (valor: string) => {
     for (const trecho of valor.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)) {
-      blocos.push(new Paragraph({ text: trecho.replace(/\n/g, " "), spacing: { after: 160 }, alignment: AlignmentType.JUSTIFIED }));
+      const linhas = trecho.split("\n").map(s=>s.trim()).filter(Boolean);
+      // Mantém os passos numerados e itens com travessão como parágrafos separados no Word.
+      const textoEmLista = linhas.length > 1 && linhas.every(l=>/^(?:[-•]\s+|\d+[).]\s+)/.test(l));
+      if (textoEmLista) {
+        linhas.forEach(linha=>blocos.push(new Paragraph({ text: linha, indent: { left: 420 }, spacing: { after: 90 } })));
+      } else {
+        blocos.push(new Paragraph({ text: linhas.join(" "), spacing: { after: 160 }, alignment: AlignmentType.JUSTIFIED }));
+      }
     }
   };
   const tabelaDados = (dados: Array<[string, string]>) => {
@@ -100,6 +107,18 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       new TableCell({ width: { size: 6800, type: WidthType.DXA }, children: [new Paragraph({ text: descricao, alignment: AlignmentType.JUSTIFIED })] }),
     ] })] }));
     blocos.push(new Paragraph({ text: "", spacing: { after: 85 } }));
+  };
+  const tabelaTresColunas = (cabecalhos: [string,string,string], linhas: Array<[string,string,string]>) => {
+    if (!linhas.length) return;
+    const celula = (conteudo: string, cabecalho = false) => new TableCell({
+      shading: cabecalho ? { fill: "E9F5F9" } : undefined,
+      children: [new Paragraph({ children: [new TextRun({ text: conteudo.trim() || "—", bold: cabecalho })] })],
+    });
+    blocos.push(new Table({ width: { size: 9300, type: WidthType.DXA },
+      rows: [new TableRow({ children: cabecalhos.map(c=>celula(c,true)) }),
+        ...linhas.map(linha=>new TableRow({ children: linha.map(c=>celula(c)) }))],
+    }));
+    blocos.push(new Paragraph({ text: "", spacing: { after: 120 } }));
   };
   const titulo1 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_1, spacing: { before: 300, after: 180 } }));
   const titulo2 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
@@ -137,8 +156,14 @@ export async function exportarWord(r: Rascunho): Promise<void> {
   const geralNumerada = await fotoComPontos(r);
   for (let n = 1; n <= 16; n++) {
     titulo1(`${n} ${CAPITULOS[n-1].toUpperCase()}`);
+    // Para capítulos estruturados, não repita o texto introdutório parcial da Etapa 3.
+    const estruturado = [6, 7, 11, 12].includes(n);
     const conteudo = textoDoCapitulo(r, n);
-    if (conteudo.trim()) texto(conteudo);
+    if (!estruturado && conteudo.trim()) texto(conteudo);
+    if (estruturado && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
+      blocos.push(new Paragraph({ children: [new TextRun({ text: "Observações adicionais (rascunho anterior)", bold: true })] }));
+      texto(r.textos[String(n)]);
+    }
     if (n === 1) {
       titulo2("1.2 Adesivos de segurança no equipamento");
       r.adesivos.forEach(img => figura(img, "Adesivo de segurança"));
@@ -186,6 +211,37 @@ export async function exportarWord(r: Rascunho): Promise<void> {
         figura(r.fotoPlaquetaEletrica, "Etiqueta de identificação elétrica (painel principal)");
         figura(r.fotoPlaquetaSeguranca, "Etiqueta de identificação elétrica (painel de segurança)");
       }
+    }
+    if (n === 6) {
+      titulo2("6.1 Montagem e instalação da máquina");
+      texto(textoDaSecao(r, "6.1"));
+      titulo2("6.2 Suspensão da máquina");
+      texto(textoDaSecao(r, "6.2"));
+    }
+    if (n === 7) {
+      titulo2("7.1 Alimentação da máquina");
+      texto(textoDaSecao(r, "7.1"));
+      tabelaTresColunas(["Número do borne", "Cor do borne", "Designação"],
+        r.bornesAlimentacao.map(b=>[b.numero,b.cor,b.designacao]));
+      titulo2("7.2 Inspeções pós-energização");
+      texto(textoDaSecao(r, "7.2"));
+      titulo2("7.3 Ligando a máquina");
+      texto(textoDaSecao(r, "7.3"));
+      figura(r.fotoChaveLigada, "Ligando a máquina — chave geral na posição ON");
+      titulo2("7.4 Desligando a máquina");
+      texto(textoDaSecao(r, "7.4"));
+      figura(r.fotoChaveDesligada, "Desligando a máquina — chave geral na posição OFF");
+    }
+    if (n === 11) {
+      texto(textoDaSecao(r, "11"));
+      tabelaTresColunas(["Momento", "Atividade de limpeza", "Periodicidade"],
+        r.rotinaLimpeza.map(item=>[item.momento,item.atividade,item.periodicidade]));
+    }
+    if (n === 12) {
+      titulo2("12.1 Desmontagem e desativação");
+      texto(textoDaSecao(r, "12.1"));
+      titulo2("12.2 Descarte");
+      texto(textoDaSecao(r, "12.2"));
     }
     if (n === 8) {
       if (r.utilizacaoMaquina?.trim()) {
@@ -237,7 +293,7 @@ export async function exportarWord(r: Rascunho): Promise<void> {
         figura(item.foto, item.titulo || `Registro ${i+1}`);
       });
     }
-    if ([4, 6, 7, 8, 10, 13, 14, 15, 16].includes(n) && !r.textos[String(n)]) {
+    if ([4, 8, 10, 13, 14, 15, 16].includes(n) && !r.textos[String(n)]) {
       blocos.push(new Paragraph({ children: [new TextRun({ text: "[Seção em desenvolvimento: conferir integralmente o manual-base antes do uso técnico.]", color: "9B6B16", italics: true, size: 18 })], spacing: { after: 140 } }));
     }
   }

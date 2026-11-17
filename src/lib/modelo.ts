@@ -1,4 +1,5 @@
 import textos from "./textos-base.json";
+import { BORNES_PADRAO, ROTINA_LIMPEZA_PADRAO, SECOES_TECNICAS } from "./secoes-tecnicas";
 
 export const CAPITULOS = [
   "Instruções de segurança",
@@ -59,8 +60,11 @@ export type Ponto = { id: string; x: number; y: number; titulo: string; descrica
 export type Etapa = { id: string; titulo: string; descricao: string; foto: Imagem | null };
 export type Registro = { id: string; titulo: string; descricao: string; foto: Imagem | null };
 
+export type Borne = { id: string; numero: string; cor: string; designacao: string };
+export type RotinaLimpeza = { id: string; momento: string; atividade: string; periodicidade: string };
+
 export type Rascunho = {
-  versao: 3;
+  versao: 4;
   identificacao: {
     nome: string; codigo: string; fabricante: string; modelo: string;
     serie: string; patrimonio: string; revisao: string; data: string; idioma: string;
@@ -83,15 +87,22 @@ export type Rascunho = {
   registros14: Registro[];
   documentos: Registro[];
   anexos: Registro[];
+  textosSecoes: Record<string, string>;
+  bornesAlimentacao: Borne[];
+  rotinaLimpeza: RotinaLimpeza[];
+  fotoChaveLigada: Imagem | null;
+  fotoChaveDesligada: Imagem | null;
 };
 
 export function novoRascunho(): Rascunho {
   return {
-    versao: 3,
+    versao: 4,
     identificacao: { nome: "", codigo: "", fabricante: "", modelo: "", serie: "", patrimonio: "", revisao: "R00", data: new Date().toISOString().slice(0, 10), idioma: "Português" },
     dadosTecnicos: novosDadosTecnicos(), fotoPlaqueta: null, fotoPlaquetaEletrica: null, fotoPlaquetaSeguranca: null, fotosEmergencia: [],
     fotoCapa: null, adesivos: [], fotoIntervencao: null, componentes: [], textos: {},
     imagemGeral: null, utilizacaoMaquina: "", pontos: [], etapasOperacao: [], registros13: [], registros14: [], documentos: [], anexos: [],
+    textosSecoes: {}, bornesAlimentacao: BORNES_PADRAO.map(x=>({...x})),
+    rotinaLimpeza: ROTINA_LIMPEZA_PADRAO.map(x=>({...x})), fotoChaveLigada: null, fotoChaveDesligada: null,
   };
 }
 
@@ -99,21 +110,25 @@ export function textoDoCapitulo(r: Rascunho, numero: number) {
   return r.textos[String(numero)] ?? TEXTOS_BASE[String(numero)] ?? "";
 }
 
+export function textoDaSecao(r: Rascunho, chave: string): string {
+  return r.textosSecoes?.[chave] ?? SECOES_TECNICAS[chave]?.texto ?? "";
+}
+
 export function novoRegistro(): Registro {
   return { id: crypto.randomUUID(), titulo: "", descricao: "", foto: null };
 }
 
-/** Abre rascunhos das Etapas 1 e 2, acrescentando os campos novos sem apagar os existentes. */
+/** Abre rascunhos das Etapas 1, 2 e 3 sem apagar o conteúdo previamente cadastrado. */
 export function normalizarRascunho(valor: unknown): Rascunho {
   if (!valor || typeof valor !== "object") throw new Error("Arquivo JSON inválido.");
   const bruto = valor as Partial<Rascunho> & { versao?: number };
-  if (![1, 2, 3].includes(bruto.versao ?? -1) || !bruto.identificacao ||
+  if (![1, 2, 3, 4].includes(bruto.versao ?? -1) || !bruto.identificacao ||
       !Array.isArray(bruto.componentes) || !Array.isArray(bruto.pontos) ||
       !bruto.textos || typeof bruto.textos !== "object") {
     throw new Error("Rascunho inválido ou incompatível com esta versão.");
   }
   return {
-    ...novoRascunho(), ...bruto, versao: 3,
+    ...novoRascunho(), ...bruto, versao: 4,
     identificacao: { ...novoRascunho().identificacao, ...bruto.identificacao },
     dadosTecnicos: { ...novosDadosTecnicos(), ...bruto.dadosTecnicos },
     utilizacaoMaquina: typeof bruto.utilizacaoMaquina === "string" ? bruto.utilizacaoMaquina : "",
@@ -121,5 +136,10 @@ export function normalizarRascunho(valor: unknown): Rascunho {
     fotoPlaqueta: bruto.fotoPlaqueta ?? null,
     fotoPlaquetaEletrica: bruto.fotoPlaquetaEletrica ?? null,
     fotoPlaquetaSeguranca: bruto.fotoPlaquetaSeguranca ?? null,
+    textosSecoes: bruto.textosSecoes && typeof bruto.textosSecoes === "object" ? bruto.textosSecoes : {},
+    bornesAlimentacao: Array.isArray(bruto.bornesAlimentacao) ? bruto.bornesAlimentacao : BORNES_PADRAO.map(x=>({...x})),
+    rotinaLimpeza: Array.isArray(bruto.rotinaLimpeza) ? bruto.rotinaLimpeza : ROTINA_LIMPEZA_PADRAO.map(x=>({...x})),
+    fotoChaveLigada: bruto.fotoChaveLigada ?? null,
+    fotoChaveDesligada: bruto.fotoChaveDesligada ?? null,
   };
 }

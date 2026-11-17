@@ -5,9 +5,10 @@ import CampoImagem, { lerImagem } from "@/components/CampoImagem";
 import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "@/lib/catalogo";
 import {
   CAPITULOS, CAPITULOS_PADRAO, COMPONENTES_SEGURANCA, SINALIZADORAS,
-  TEXTOS_BASE, novoRegistro, novoRascunho, normalizarRascunho, textoDoCapitulo,
+  TEXTOS_BASE, novoRegistro, novoRascunho, normalizarRascunho, textoDoCapitulo, textoDaSecao,
   type Etapa, type Imagem, type Ponto, type Rascunho, type Registro,
 } from "@/lib/modelo";
+import { BORNES_PADRAO, ROTINA_LIMPEZA_PADRAO, SECOES_TECNICAS } from "@/lib/secoes-tecnicas";
 
 function Campo({ titulo, valor, mudar, dica, largo = false }: {
   titulo: string; valor: string; mudar: (v: string) => void; dica?: string; largo?: boolean;
@@ -28,6 +29,20 @@ function Texto({ valor, alterar, descricao }: { valor: string; alterar: (v: stri
     <span className="field-label">{descricao || "Descrição"}</span>
     <textarea value={valor} onChange={e => alterar(e.target.value)} rows={5} />
   </label>;
+}
+
+function TextoPadraoSecao({ numero, valor, alterar, restaurar }: {
+  numero: string; valor: string; alterar: (novo: string) => void; restaurar: () => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const secao = SECOES_TECNICAS[numero];
+  return <div className="section-editor">
+    <div className="section-editor-head"><h4>{numero === "11" ? "Orientações de limpeza" : `${numero} ${secao.titulo}`}</h4>
+      <button className="btn btn-secondary btn-small" onClick={()=>setAberto(!aberto)}>{aberto ? "Concluir edição" : "Editar texto"}</button></div>
+    {aberto ? <><Texto valor={valor} alterar={alterar} descricao="Texto padrão editável para esta máquina" />
+      <button className="text-button" onClick={restaurar}>↺ Restaurar texto original desta seção</button></>
+      : <div className="section-preview">{valor.split(/\n\s*\n/).filter(Boolean).map((par, i)=><p key={i}>{par}</p>)}</div>}
+  </div>;
 }
 
 function EditorRegistros({ titulo, itens, mudar, dica }: {
@@ -119,6 +134,11 @@ export default function Home() {
   const alterarId = (campo: keyof Rascunho["identificacao"], valor: string) => setRascunho(prev => ({ ...prev, identificacao: { ...prev.identificacao, [campo]: valor } }));
   const alterarTecnico = (campo: keyof Rascunho["dadosTecnicos"], valor: string) => setRascunho(prev=>({ ...prev, dadosTecnicos: { ...prev.dadosTecnicos, [campo]: valor } }));
   const definirTexto = (cap: number, valor: string) => setRascunho(prev => ({ ...prev, textos: { ...prev.textos, [cap]: valor } }));
+  const definirTextoSecao = (chave: string, valor: string) => setRascunho(prev => ({ ...prev, textosSecoes: { ...prev.textosSecoes, [chave]: valor } }));
+  const restaurarTextoSecao = (chave: string) => setRascunho(prev => {
+    const copia = { ...prev.textosSecoes }; delete copia[chave];
+    return { ...prev, textosSecoes: copia };
+  });
   const mudarPagina = (n: number) => { setPagina(n); setMostraEditor(false); setMensagem(""); setReposicionarPonto(null); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const data = rascunho.identificacao;
   const tecnico = rascunho.dadosTecnicos;
@@ -136,7 +156,7 @@ export default function Home() {
     try {
       if (arquivo.size > 35 * 1024 * 1024) throw new Error("Rascunho acima do limite de 35 MB.");
       const lido = normalizarRascunho(JSON.parse(await arquivo.text()));
-      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (incluindo compatibilidade com as Etapas 1 e 2).");
+      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (compatível com as Etapas 1, 2 e 3).");
     } catch(err) { setMensagem(err instanceof Error ? err.message : "Erro ao importar rascunho."); }
     event.target.value = "";
   };
@@ -170,13 +190,13 @@ export default function Home() {
           </button>;
         })}
       </nav>
-      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • ETAPA 3<br/>Sem banco de dados e sem IA</div>
+      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • ETAPA 4<br/>Sem banco de dados e sem IA</div>
     </aside>
 
     <main className="main-content">
       <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">● Desenvolvimento local</div></header>
 
-      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Terceira versão funcional.</strong> Os capítulos 8 e 10 agora possuem mais recursos de edição e visualização. O Word é um rascunho técnico e ainda não reproduz o manual original integralmente; revise o conteúdo antes de qualquer uso oficial.</span></div>
+      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Quarta versão funcional.</strong> Os capítulos 6, 7, 11 e 12 ganharam seções estruturadas, tabelas e imagens. O Word é um rascunho técnico e ainda não reproduz o manual original integralmente; revise o conteúdo antes de qualquer uso oficial.</span></div>
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
@@ -196,14 +216,61 @@ export default function Home() {
       </>}
 
       {pagina>0 && <>
-        <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
+        {![6,7,11,12].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
           <div className="row-spread"><p className="helper">O texto original foi carregado do manual comentado. Nesta etapa incluímos trechos-base; a migração integral de todas as caixas, tabelas e figuras será feita progressivamente.</p><button className="btn btn-secondary btn-small" onClick={()=>setMostraEditor(!mostraEditor)}>{mostraEditor?"Fechar editor":"Editar texto"}</button></div>
           {mostraEditor ? <>
             <Texto descricao="Texto para este capítulo" valor={textoDoCapitulo(rascunho,pagina)} alterar={v=>definirTexto(pagina,v)} />
             <button className="text-button" onClick={()=>definirTexto(pagina,TEXTOS_BASE[String(pagina)]??"")}>↺ Restaurar texto padrão</button>
           </> : <div className="preview-copy">{textoDoCapitulo(rascunho,pagina).trim() ? textoDoCapitulo(rascunho,pagina).split(/\n\s*\n/).map((p,i)=><p key={i}>{p}</p>) : <p className="small-muted">Nenhum texto-base cadastrado para este capítulo nesta etapa.</p>}</div>}
           {capituloFixo && <div className="good-note">✓ O usuário não precisa preencher este capítulo para gerar o documento.</div>}
-        </Caixa>
+        </Caixa>}
+
+        {[6,7,11,12].includes(pagina) && <Caixa titulo="Conteúdo técnico padronizado" nota="Editável por seção">
+          <p className="helper">Estas seções já são preenchidas com o conteúdo padrão do manual. Você só precisa editá-las se houver uma necessidade específica da máquina. Elas aparecem automaticamente no Word e no sumário.</p>
+          {Object.keys(SECOES_TECNICAS).filter(chave => Number(chave.split(".")[0])===pagina).map(chave => <TextoPadraoSecao
+            key={chave} numero={chave} valor={textoDaSecao(rascunho,chave)}
+            alterar={valor=>definirTextoSecao(chave,valor)} restaurar={()=>restaurarTextoSecao(chave)} />)}
+          {rascunho.textos[String(pagina)] && rascunho.textos[String(pagina)] !== TEXTOS_BASE[String(pagina)] &&
+            <div className="legacy-note"><strong>Texto adicional preservado de um rascunho anterior:</strong>
+              <Texto valor={rascunho.textos[String(pagina)]} alterar={valor=>definirTexto(pagina,valor)}/>
+              <p className="field-help">Este texto será inserido como observação complementar no Word. Não substitui os subtópicos estruturados acima.</p></div>}
+        </Caixa>}
+
+        {pagina===6 && <Caixa titulo="6.2 Suspensão da máquina" nota="Conteúdo fixo">
+          <p className="helper">As orientações sobre olhais de elevação e movimentação por empilhadeiras permanecem padronizadas. As ilustrações do modelo original serão incorporadas na etapa de fidelidade visual do Word; não é necessário enviar imagens aqui.</p>
+        </Caixa>}
+
+        {pagina===7 && <>
+          <Caixa titulo="7.1 Identificação dos bornes" nota="Tabela editável">
+            <p className="helper">Esta tabela usa os valores do manual-base como padrão. Confirme os bornes com o esquema elétrico da máquina antes de gerar um manual para uso técnico.</p>
+            <div className="tech-table-scroll"><table className="tech-table"><thead><tr><th>Número do borne</th><th>Cor do borne</th><th>Designação</th><th></th></tr></thead><tbody>
+              {rascunho.bornesAlimentacao.map((borne,i)=><tr key={borne.id}>
+                {(["numero","cor","designacao"] as const).map(campo=><td key={campo}><input aria-label={`${campo} linha ${i+1}`} value={borne[campo]} onChange={e=>alterar({bornesAlimentacao:rascunho.bornesAlimentacao.map(b=>b.id===borne.id?{...b,[campo]:e.target.value}:b)})}/></td>)}
+                <td><button className="btn btn-danger btn-small" onClick={()=>alterar({bornesAlimentacao:rascunho.bornesAlimentacao.filter(b=>b.id!==borne.id)})}>Excluir</button></td>
+              </tr>)}</tbody></table></div>
+            <div className="inline-actions"><button className="btn btn-secondary btn-small" onClick={()=>alterar({bornesAlimentacao:[...rascunho.bornesAlimentacao,{id:crypto.randomUUID(),numero:"",cor:"",designacao:""}]})}>＋ Adicionar borne</button>
+              <button className="btn btn-secondary btn-small" onClick={()=>alterar({bornesAlimentacao:BORNES_PADRAO.map(x=>({...x}))})}>↺ Restaurar tabela padrão</button></div>
+          </Caixa>
+          <Caixa titulo="7.3 e 7.4 — Chave geral" nota="Fotos específicas da máquina">
+            <p className="helper">O manual comentado pede uma fotografia da chave geral para ligar e outra para desligar. As duas fotos entram no Word com legenda automática.</p>
+            <CampoImagem titulo="7.3 — Chave geral na posição ON" valor={rascunho.fotoChaveLigada} alterar={fotoChaveLigada=>alterar({fotoChaveLigada})}/>
+            <div className="divider"/>
+            <CampoImagem titulo="7.4 — Chave geral na posição OFF" valor={rascunho.fotoChaveDesligada} alterar={fotoChaveDesligada=>alterar({fotoChaveDesligada})}/>
+            {(!rascunho.fotoChaveLigada || !rascunho.fotoChaveDesligada) && <p className="field-help">Pendente: inclua as duas fotografias quando estiverem disponíveis.</p>}
+          </Caixa>
+        </>}
+
+        {pagina===11 && <Caixa titulo="Rotina de limpeza" nota="Tabela padrão editável">
+          <p className="helper">As quatro tarefas iniciais vêm da tabela do manual-base. Ajuste somente se a rotina for diferente nesta máquina.</p>
+          <div className="tech-table-scroll"><table className="tech-table"><thead><tr><th>Momento</th><th>Atividade</th><th>Periodicidade</th><th></th></tr></thead><tbody>
+            {rascunho.rotinaLimpeza.map((item,i)=><tr key={item.id}>
+              {(["momento","atividade","periodicidade"] as const).map(campo=><td key={campo}><input aria-label={`${campo} linha ${i+1}`} value={item[campo]} onChange={e=>alterar({rotinaLimpeza:rascunho.rotinaLimpeza.map(v=>v.id===item.id?{...v,[campo]:e.target.value}:v)})}/></td>)}
+              <td><button className="btn btn-danger btn-small" onClick={()=>alterar({rotinaLimpeza:rascunho.rotinaLimpeza.filter(v=>v.id!==item.id)})}>Excluir</button></td>
+            </tr>)}</tbody></table></div>
+          <div className="inline-actions"><button className="btn btn-secondary btn-small" onClick={()=>alterar({rotinaLimpeza:[...rascunho.rotinaLimpeza,{id:crypto.randomUUID(),momento:"",atividade:"",periodicidade:""}]})}>＋ Adicionar tarefa</button>
+            <button className="btn btn-secondary btn-small" onClick={()=>alterar({rotinaLimpeza:ROTINA_LIMPEZA_PADRAO.map(x=>({...x}))})}>↺ Restaurar rotina padrão</button></div>
+          <div className="good-note">✓ Este capítulo já possui conteúdo padrão. Você não precisa alterar a tabela para gerar o documento.</div>
+        </Caixa>}
 
         {pagina===1 && <>
           <Caixa titulo="1.11 Componentes de segurança" nota="Catálogo com imagens">

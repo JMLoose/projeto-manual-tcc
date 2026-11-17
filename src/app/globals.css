@@ -123,3 +123,22 @@ h3 { font-size:16px; color:var(--navy); margin:0; font-weight:700; }
 .flow-photo img { max-width:100%; max-height:200px; object-fit:contain; border-radius:5px; }
 .flow-connector { font-size:28px; line-height:1; color:#1782a1; padding:7px 0; font-weight:bold; }
 @media (max-width:600px) { .repeat-top { flex-direction:column; align-items:flex-start; } .repeat-controls { flex-wrap:wrap; } }
+
+
+/* Etapa 4 — capítulos estruturados, tabelas técnicas e conteúdo padrão editável. */
+.section-editor { border:1px solid #dce7ed; border-radius:9px; padding:16px; margin:14px 0; background:#fbfdfe; }
+.section-editor-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+.section-editor-head h4 { margin:0; font-size:13px; color:#16445e; }
+.section-preview { max-height:245px; overflow:auto; padding:6px 2px; white-space:pre-wrap; color:#4b6373; font-size:12px; line-height:1.65; }
+.section-preview p { margin:0 0 8px; }
+.section-preview p:last-child { margin:0; }
+.tech-table-scroll { overflow-x:auto; width:100%; }
+.tech-table { width:100%; min-width:600px; border-collapse:collapse; margin:12px 0; }
+.tech-table th { background:#eaf4f8; color:#255269; text-align:left; font-size:11px; padding:11px; border:1px solid #dce7ed; }
+.tech-table td { border:1px solid #dce7ed; padding:7px; }
+.tech-table input { width:100%; background:#fff; border:1px solid #d7e2e8; border-radius:5px; padding:9px; min-width:100px; font-size:12px; }
+.tech-table td:last-child { width:72px; }
+.inline-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.legacy-note { padding:12px 14px; margin-top:15px; background:#fff9e9; border:1px solid #f1d99d; border-radius:8px; }
+.legacy-note strong { display:block; font-size:12px; margin-bottom:10px; }
+@media (max-width:750px) { .section-editor-head { align-items:flex-start; flex-direction:column; } }
