@@ -9,6 +9,7 @@ import {
   type Etapa, type EtapaCiclo, type DocumentoApoio, type Anexo, type Imagem, type Ponto, type Rascunho, type Registro,
 } from "@/lib/modelo";
 import { BORNES_PADRAO, ROTINA_LIMPEZA_PADRAO, SECOES_TECNICAS } from "@/lib/secoes-tecnicas";
+import { NORMAS_PADRAO, COLUNAS_RESPONSABILIDADES, RESPONSABILIDADES_PADRAO } from "@/lib/conteudo-original";
 
 function Campo({ titulo, valor, mudar, dica, largo = false }: {
   titulo: string; valor: string; mudar: (v: string) => void; dica?: string; largo?: boolean;
@@ -243,7 +244,7 @@ export default function Home() {
     try {
       if (arquivo.size > 35 * 1024 * 1024) throw new Error("Rascunho acima do limite de 35 MB.");
       const lido = normalizarRascunho(JSON.parse(await arquivo.text()));
-      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (compatível com as Etapas 1 a 5).");
+      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (compatível com as Etapas 1 a 6).");
     } catch(err) { setMensagem(err instanceof Error ? err.message : "Erro ao importar rascunho."); }
     event.target.value = "";
   };
@@ -277,13 +278,13 @@ export default function Home() {
           </button>;
         })}
       </nav>
-      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • ETAPA 5<br/>Sem banco de dados e sem IA</div>
+      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • ETAPA 6<br/>Sem banco de dados e sem IA</div>
     </aside>
 
     <main className="main-content">
       <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">● Desenvolvimento local</div></header>
 
-      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Quinta versão funcional.</strong> Os capítulos 10, 15 e 16 agora possuem formulários estruturados, subtópicos dinâmicos, links/QR Codes e relação de anexos. O Word é um rascunho técnico e ainda não reproduz o manual original integralmente; revise o conteúdo antes de qualquer uso oficial.</span></div>
+      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Etapa 6 — complementação dos conteúdos.</strong> Foram incluídas seções fixas dos capítulos 1, 2, 3 e 5, tabela de normas, matriz de responsabilidades e ilustrações de suspensão. Textos técnicos e normas precisam de validação antes do uso oficial. A fidelidade visual definitiva ficará para a Etapa 7.</span></div>
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
@@ -303,7 +304,7 @@ export default function Home() {
       </>}
 
       {pagina>0 && <>
-        {![6,7,11,12,15,16].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
+        {![5,6,7,11,12,15,16].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
           <div className="row-spread"><p className="helper">O texto original foi carregado do manual comentado. Nesta etapa incluímos trechos-base; a migração integral de todas as caixas, tabelas e figuras será feita progressivamente.</p><button className="btn btn-secondary btn-small" onClick={()=>setMostraEditor(!mostraEditor)}>{mostraEditor?"Fechar editor":"Editar texto"}</button></div>
           {mostraEditor ? <>
             <Texto descricao="Texto para este capítulo" valor={textoDoCapitulo(rascunho,pagina)} alterar={v=>definirTexto(pagina,v)} />
@@ -312,9 +313,9 @@ export default function Home() {
           {capituloFixo && <div className="good-note">✓ O usuário não precisa preencher este capítulo para gerar o documento.</div>}
         </Caixa>}
 
-        {[6,7,10,11,12,15,16].includes(pagina) && <Caixa titulo="Conteúdo técnico padronizado" nota="Editável por seção">
+        {[1,2,3,5,6,7,10,11,12,15,16].includes(pagina) && <Caixa titulo="Conteúdo técnico padronizado" nota="Editável por seção">
           <p className="helper">Estas seções já são preenchidas com o conteúdo padrão do manual. Você só precisa editá-las se houver uma necessidade específica da máquina. Elas aparecem automaticamente no Word e no sumário.</p>
-          {Object.keys(SECOES_TECNICAS).filter(chave => Number(chave.split(".")[0])===pagina).map(chave => <TextoPadraoSecao
+          {Object.keys(SECOES_TECNICAS).filter(chave => Number(chave.split(".")[0])===pagina).sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true})).map(chave => <TextoPadraoSecao
             key={chave} numero={chave} valor={textoDaSecao(rascunho,chave)}
             alterar={valor=>definirTextoSecao(chave,valor)} restaurar={()=>restaurarTextoSecao(chave)} />)}
           {![10].includes(pagina) && rascunho.textos[String(pagina)] && rascunho.textos[String(pagina)] !== TEXTOS_BASE[String(pagina)] &&
@@ -323,8 +324,29 @@ export default function Home() {
               <p className="field-help">Este texto será inserido como observação complementar no Word. Não substitui os subtópicos estruturados acima.</p></div>}
         </Caixa>}
 
-        {pagina===6 && <Caixa titulo="6.2 Suspensão da máquina" nota="Conteúdo fixo">
-          <p className="helper">As orientações sobre olhais de elevação e movimentação por empilhadeiras permanecem padronizadas. As ilustrações do modelo original serão incorporadas na etapa de fidelidade visual do Word; não é necessário enviar imagens aqui.</p>
+        {pagina===4 && <Caixa titulo="4. Referências normativas" nota="Tabela padrão editável">
+          <p className="helper">Relação extraída do manual original. Confirme com a Engenharia de Segurança quais normas se aplicam à máquina e suas edições vigentes antes de publicar; alguns códigos do arquivo-base podem exigir revisão. A lista não é uma verificação automática de conformidade.</p>
+          <div className="tech-table-scroll"><table className="tech-table"><thead><tr><th>Norma / referência</th><th>Descrição</th><th></th></tr></thead><tbody>
+            {rascunho.normas.map((item,i)=><tr key={item.id}>
+              <td><input aria-label={`Norma ${i+1}`} value={item.codigo} onChange={e=>alterar({normas:rascunho.normas.map(n=>n.id===item.id?{...n,codigo:e.target.value}:n)})}/></td>
+              <td><input aria-label={`Descrição da norma ${i+1}`} value={item.descricao} onChange={e=>alterar({normas:rascunho.normas.map(n=>n.id===item.id?{...n,descricao:e.target.value}:n)})}/></td>
+              <td><button className="btn btn-danger btn-small" onClick={()=>alterar({normas:rascunho.normas.filter(n=>n.id!==item.id)})}>Excluir</button></td>
+            </tr>)}</tbody></table></div>
+          <div className="inline-actions"><button className="btn btn-secondary btn-small" onClick={()=>alterar({normas:[...rascunho.normas,{id:crypto.randomUUID(),codigo:"",descricao:""}]})}>＋ Adicionar referência</button>
+          <button className="btn btn-secondary btn-small" onClick={()=>alterar({normas:NORMAS_PADRAO.map(n=>({...n}))})}>↺ Restaurar tabela</button></div>
+        </Caixa>}
+
+        {pagina===1 && <Caixa titulo="1.4 Matriz de responsabilidades" nota="Conteúdo do modelo">
+          <p className="helper">Tabela reproduzida com base nos símbolos da versão comentada. A validação das atribuições cabe aos responsáveis técnicos. O texto explicativo de 1.4 pode ser editado acima.</p>
+          <div className="tech-table-scroll"><table className="tech-table matrix-table"><thead><tr><th>Parte</th>{COLUNAS_RESPONSABILIDADES.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>
+            {RESPONSABILIDADES_PADRAO.map(linha=><tr key={linha.parte}><td>{linha.parte}</td>{linha.situacoes.map((s,i)=><td key={i} title={s}>{s==="habilitado"?"✓":s==="nao-habilitado"?"✕":"●"}</td>)}</tr>)}
+          </tbody></table></div>
+          <p className="field-help">✓ Habilitado para a função. ✕ Não habilitado. ● Responsável em garantir os procedimentos seguros.</p>
+        </Caixa>}
+
+        {pagina===6 && <Caixa titulo="6.2 Suspensão da máquina" nota="Ilustrações padrão do modelo">
+          <p className="helper">As duas ilustrações abaixo foram extraídas do manual comentado. Serão incluídas automaticamente no Word, sem enviar fotografias adicionais.</p>
+          <div className="fixed-image-grid"><div><img src="/ilustracoes/suspensao-olhal.png" alt="Uso de olhal de elevação"/><span>Uso de olhal de elevação</span></div><div><img src="/ilustracoes/uso-empilhadeira.png" alt="Uso de empilhadeira"/><span>Uso de empilhadeira</span></div></div>
         </Caixa>}
 
         {pagina===7 && <>
@@ -374,6 +396,8 @@ export default function Home() {
             <CampoImagem titulo="1.6 Intervenção no equipamento" valor={rascunho.fotoIntervencao} alterar={fotoIntervencao=>alterar({fotoIntervencao})}/>
             <div className="divider"></div>
             <GaleriaImagens titulo="1.14.1 Botoeiras de emergência instaladas" imagens={rascunho.fotosEmergencia} alterar={fotosEmergencia=>alterar({fotosEmergencia})} descricao="Fotos das botoeiras instaladas nesta máquina. Não são as imagens fixas do catálogo." />
+            <div className="divider" />
+            <CampoImagem titulo="1.16 Fluxograma real do sistema de segurança" valor={rascunho.fotoFluxogramaSeguranca} alterar={fotoFluxogramaSeguranca=>alterar({fotoFluxogramaSeguranca})} dica="Envie um fluxograma validado para a máquina. O fluxograma da DOOSAN do manual-base não é copiado automaticamente para outras máquinas."/>
           </Caixa>
         </>}
 

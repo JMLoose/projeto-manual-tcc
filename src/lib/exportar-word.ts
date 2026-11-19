@@ -1,5 +1,6 @@
 import { CAPITULOS, COMPONENTES_SEGURANCA, SINALIZADORAS, TEXTOS_BASE, textoDoCapitulo, textoDaSecao, type Imagem, type Rascunho } from "./modelo";
 import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "./catalogo";
+import { COLUNAS_RESPONSABILIDADES, RESPONSABILIDADES_PADRAO } from "./conteudo-original";
 
 // Geração inteiramente no navegador: não envia dados a servidores nem precisa de banco.
 function bytesDaImagem(img: Imagem): Uint8Array<ArrayBuffer> {
@@ -67,6 +68,7 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     ...COMPONENTES_SEGURANCA.filter(c => r.componentes.includes(c.id)).map(c => IMAGENS_CATALOGO[c.id]),
     ...SINALIZADORAS.filter(c => r.componentes.includes(c.id)).map(c => IMAGENS_CATALOGO[c.id]),
     ...OPERACAO_SEGURANCA.filter(c => r.componentes.includes(c.id)).map(c => c.imagem),
+    "/ilustracoes/suspensao-olhal.png", "/ilustracoes/uso-empilhadeira.png",
   ];
   const imagensPadrao = new Map<string, Imagem>();
   await Promise.all([...new Set(imagensNecessarias)].map(async caminho => {
@@ -120,6 +122,30 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     }));
     blocos.push(new Paragraph({ text: "", spacing: { after: 120 } }));
   };
+  const tabelaNormas = (linhas: Array<[string,string]>) => {
+    const celula=(v:string,cabecalho=false)=>new TableCell({
+      shading:cabecalho?{fill:"E8F4F8"}:undefined,
+      children:[new Paragraph({children:[new TextRun({text:v.trim() || "—",bold:cabecalho})]})],
+    });
+    blocos.push(new Table({width:{size:9300,type:WidthType.DXA},rows:[
+      new TableRow({children:[celula("Norma / referência",true),celula("Descrição",true)]}),
+      ...linhas.map(l=>new TableRow({children:[celula(l[0]),celula(l[1])] })),
+    ]}));
+    blocos.push(new Paragraph({text:"",spacing:{after:140}}));
+  };
+  const tabelaResponsabilidades = () => {
+    const cabecalho = ["Parte envolvida",...COLUNAS_RESPONSABILIDADES];
+    const status = (v: string) => v === "habilitado" ? "✓" : v === "nao-habilitado" ? "✕" : "●";
+    const celula = (valor: string, destaque = false) => new TableCell({
+      shading: destaque ? { fill: "E8F4F8" } : undefined,
+      children: [new Paragraph({ text: valor, alignment: AlignmentType.CENTER })],
+    });
+    blocos.push(new Table({ width: {size:9300,type:WidthType.DXA}, rows: [
+      new TableRow({ children: cabecalho.map(v=>celula(v,true)) }),
+      ...RESPONSABILIDADES_PADRAO.map(linha=>new TableRow({children:[celula(linha.parte),...linha.situacoes.map(v=>celula(status(v)))]})),
+    ] }));
+    blocos.push(new Paragraph({ text: "✓ Habilitado para a função.  ✕ Não habilitado para a função.  ● Responsável em garantir os procedimentos seguros.", spacing:{before:100,after:180} }));
+  };
   const titulo1 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_1, spacing: { before: 300, after: 180 } }));
   const titulo2 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
   const titulo3 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_3, spacing: { before: 180, after: 80 } }));
@@ -168,59 +194,108 @@ export async function exportarWord(r: Rascunho): Promise<void> {
   for (let n = 1; n <= 16; n++) {
     titulo1(`${n} ${CAPITULOS[n-1].toUpperCase()}`);
     // Para capítulos estruturados, não repita o texto introdutório parcial da Etapa 3.
-    const estruturado = [6, 7, 11, 12, 15, 16].includes(n);
+    const estruturado = [2, 3, 5, 6, 7, 11, 12, 15, 16].includes(n);
     const conteudo = textoDoCapitulo(r, n);
     if (!estruturado && conteudo.trim()) texto(conteudo);
-    if (estruturado && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
+    if (estruturado && ![2, 3, 5].includes(n) && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
       blocos.push(new Paragraph({ children: [new TextRun({ text: "Observações adicionais (rascunho anterior)", bold: true })] }));
       texto(r.textos[String(n)]);
     }
     if (n === 1) {
+      titulo2("1.1 Avisos de segurança no manual");
+      texto(textoDaSecao(r,"1.1"));
       titulo2("1.2 Adesivos de segurança no equipamento");
-      r.adesivos.forEach(img => figura(img, "Adesivo de segurança"));
+      texto(textoDaSecao(r,"1.2"));
+      r.adesivos.forEach(img=>figura(img,"Adesivo de segurança"));
+      titulo2("1.3 Recomendações preliminares");
+      texto(textoDaSecao(r,"1.3"));
+      titulo2("1.4 Identificação e responsabilidades das partes envolvidas");
+      texto(textoDaSecao(r,"1.4"));
+      tabelaResponsabilidades();
+      titulo2("1.5 Equipamentos de proteção individual");
+      texto(textoDaSecao(r,"1.5"));
       titulo2("1.6 Intervenção no equipamento");
-      figura(r.fotoIntervencao, "Intervenção no equipamento");
-      const selecionados = COMPONENTES_SEGURANCA.filter(c => r.componentes.includes(c.id));
-      if (selecionados.length) titulo2("1.11 Componentes de segurança");
-      selecionados.forEach((c, i) => {
-        titulo3(`1.11.${i + 1} ${c.titulo}`);
-        componenteComImagem(c.titulo, c.descricao, imagensPadrao.get(IMAGENS_CATALOGO[c.id]));
+      texto(textoDaSecao(r,"1.6"));
+      figura(r.fotoIntervencao,"Intervenção no equipamento");
+      titulo2("1.7 Funções de segurança");
+      texto(textoDaSecao(r,"1.7"));
+      titulo2("1.8 Riscos residuais");
+      texto(textoDaSecao(r,"1.8"));
+      titulo2("1.9 Indicação de segurança");
+      texto(textoDaSecao(r,"1.9"));
+      titulo2("1.10 Procedimentos em caso de emergência");
+      texto(textoDaSecao(r,"1.10"));
+      titulo2("1.11 Componentes de segurança");
+      texto(textoDaSecao(r,"1.11"));
+      COMPONENTES_SEGURANCA.filter(c=>r.componentes.includes(c.id)).forEach((c,i)=>{
+        titulo3(`1.11.${i+1} ${c.titulo}`);
+        componenteComImagem(c.titulo,c.descricao,imagensPadrao.get(IMAGENS_CATALOGO[c.id]));
       });
-      const sinalizadoras = SINALIZADORAS.filter(c => r.componentes.includes(c.id));
-      if (sinalizadoras.length) titulo2("1.12 Sinalizadoras");
-      sinalizadoras.forEach((c,i) => {
-        titulo3(`1.12.${i + 1} ${c.titulo}`);
-        componenteComImagem(c.titulo, c.descricao, imagensPadrao.get(IMAGENS_CATALOGO[c.id]));
+      const sinalizadoras=SINALIZADORAS.filter(c=>r.componentes.includes(c.id));
+      if(sinalizadoras.length) titulo2("1.12 Sinalizadoras");
+      sinalizadoras.forEach((c,i)=>{
+        titulo3(`1.12.${i+1} ${c.titulo}`);
+        componenteComImagem(c.titulo,c.descricao,imagensPadrao.get(IMAGENS_CATALOGO[c.id]));
       });
-      if (r.fotosEmergencia.length) {
-        titulo2("1.14 Medidas de proteção e redução de riscos");
+      titulo2("1.13 Limitações técnicas para o uso seguro do equipamento");
+      texto(textoDaSecao(r,"1.13"));
+      titulo2("1.14 Medidas de proteção e redução de riscos");
+      texto(textoDaSecao(r,"1.14"));
+      if(r.fotosEmergencia.length) {
         titulo3("1.14.1 Instalação de botoeiras de emergência");
-        r.fotosEmergencia.forEach((foto,i) => figura(foto, `Botoeira de emergência - imagem ${i + 1}`));
+        texto(textoDaSecao(r,"1.14.1"));
+        r.fotosEmergencia.forEach((foto,i)=>figura(foto,`Botoeira de emergência - imagem ${i+1}`));
+      }
+      titulo2("1.15 Seccionadora");
+      texto(textoDaSecao(r,"1.15"));
+      if(r.fotoFluxogramaSeguranca) {
+        titulo2("1.16 Fluxograma de operação do sistema de segurança");
+        figura(r.fotoFluxogramaSeguranca,"Fluxograma do sistema de segurança da máquina");
       }
     }
     if (n === 2) {
+      titulo2("2.1 Sobre o manual");
+      texto(textoDaSecao(r,"2.1"));
       titulo2("2.2 Sobre a máquina");
-      const t = r.dadosTecnicos;
+      const t=r.dadosTecnicos;
       tabelaDados([
-        ["Patrimônio", r.identificacao.patrimonio],
-        ["Descrição breve", t.descricaoBreve],
-        ["Tipo de máquina", t.tipoMaquina],
-        ["Aplicação", t.aplicacao],
-        ["Número de série", r.identificacao.serie],
-        ["Modelo", r.identificacao.modelo],
-        ["Tensão de alimentação", t.tensaoAlimentacao],
-        ["Corrente máxima de consumo", t.correnteMaxima],
-        ["Frequência", t.frequencia],
-        ["Potência instalada", t.potenciaInstalada],
-        ["Configuração da rede elétrica", t.configuracaoRede],
-        ["Controle", t.controle],
-        ["Data de fabricação", t.dataFabricacao],
+        ["Patrimônio",r.identificacao.patrimonio], ["Descrição breve",t.descricaoBreve],
+        ["Tipo de máquina",t.tipoMaquina], ["Aplicação",t.aplicacao],
+        ["Número de série",r.identificacao.serie], ["Modelo",r.identificacao.modelo],
+        ["Tensão de alimentação",t.tensaoAlimentacao], ["Corrente máxima de consumo",t.correnteMaxima],
+        ["Frequência",t.frequencia], ["Potência instalada",t.potenciaInstalada],
+        ["Configuração da rede elétrica",t.configuracaoRede], ["Controle",t.controle],
+        ["Data de fabricação",t.dataFabricacao],
       ]);
-      if (r.fotoPlaqueta || r.fotoPlaquetaEletrica || r.fotoPlaquetaSeguranca) {
-        titulo2("2.4 Etiqueta de identificação");
-        figura(r.fotoPlaqueta, "Etiqueta de identificação da máquina");
-        figura(r.fotoPlaquetaEletrica, "Etiqueta de identificação elétrica (painel principal)");
-        figura(r.fotoPlaquetaSeguranca, "Etiqueta de identificação elétrica (painel de segurança)");
+      titulo2("2.3 Sobre o fabricante");
+      texto(`Fabricante: ${r.identificacao.fabricante || "Não informado"}.`);
+      titulo2("2.4 Etiqueta de identificação");
+      texto(textoDaSecao(r,"2.4"));
+      figura(r.fotoPlaqueta,"Etiqueta de identificação da máquina");
+      figura(r.fotoPlaquetaEletrica,"Etiqueta de identificação elétrica (painel principal)");
+      figura(r.fotoPlaquetaSeguranca,"Etiqueta de identificação elétrica (painel de segurança)");
+      if(r.textos["2"]?.trim() && r.textos["2"] !== TEXTOS_BASE["2"]){
+        titulo2("2.5 Observações adicionais"); texto(r.textos["2"]);
+      }
+    }
+    if (n === 3) {
+      texto(textoDoCapitulo(r,3));
+      titulo2("3.1 Obrigações do cliente");
+      texto(textoDaSecao(r,"3.1"));
+    }
+    if (n === 4) {
+      texto(textoDoCapitulo(r,4));
+      tabelaNormas(r.normas.filter(item=>item.codigo.trim() || item.descricao.trim())
+        .map(item=>[item.codigo,item.descricao]));
+    }
+    if (n === 5) {
+      titulo2("5.1 Termos técnicos");
+      texto(textoDaSecao(r,"5.1"));
+      titulo2("5.2 Siglas e abreviações");
+      texto(textoDaSecao(r,"5.2"));
+      if(r.textos["5"]?.trim()){
+        titulo2("5.3 Observações adicionais do rascunho");
+        texto(r.textos["5"]);
       }
     }
     if (n === 6) {
@@ -228,6 +303,8 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       texto(textoDaSecao(r, "6.1"));
       titulo2("6.2 Suspensão da máquina");
       texto(textoDaSecao(r, "6.2"));
+      figura(imagensPadrao.get("/ilustracoes/suspensao-olhal.png") ?? null, "Uso de olhal de elevação", 290);
+      figura(imagensPadrao.get("/ilustracoes/uso-empilhadeira.png") ?? null, "Uso de empilhadeira", 290);
     }
     if (n === 7) {
       titulo2("7.1 Alimentação da máquina");
@@ -255,11 +332,10 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       texto(textoDaSecao(r, "12.2"));
     }
     if (n === 8) {
-      if (r.utilizacaoMaquina?.trim()) {
-        titulo2("8.1 Utilização da máquina");
-        texto(r.utilizacaoMaquina);
-      }
-      if (geralNumerada || r.pontos.length) titulo2("8.2 Visão geral da máquina");
+      texto("PERIGO! Intervenções em qualquer elemento da máquina, mencionado aqui ou não, devem ser realizadas por pessoal treinado e autorizado, observando as medidas de segurança específicas para a tarefa em questão.\n\nSEGURANÇA! Utilize os EPIs conforme indicado.");
+      titulo2("8.1 Utilização da máquina");
+      if(r.utilizacaoMaquina?.trim()) texto(r.utilizacaoMaquina);
+      titulo2("8.2 Visão geral da máquina");
       figura(geralNumerada, "Visão geral com pontos de identificação");
       if (r.pontos.length) tabelaDados(r.pontos.map((p, i) => [`Ponto ${i+1}`, p.titulo || `Elemento ${i+1}`]));
       r.pontos.forEach((p, i) => {
@@ -370,7 +446,7 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       blocos.push(new Paragraph({children:[new TextRun({text:"Observações adicionais preservadas do rascunho anterior",bold:true})]}));
       texto(r.textos[String(n)]);
     }
-    if ([4, 8, 13, 14].includes(n) && !r.textos[String(n)]) {
+    if ([13, 14].includes(n) && !r.textos[String(n)]) {
       blocos.push(new Paragraph({ children: [new TextRun({ text: "[Seção em desenvolvimento: conferir integralmente o manual-base antes do uso técnico.]", color: "9B6B16", italics: true, size: 18 })], spacing: { after: 140 } }));
     }
   }

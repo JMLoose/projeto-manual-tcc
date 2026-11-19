@@ -1,4 +1,5 @@
 import textos from "./textos-base.json";
+import { NORMAS_PADRAO } from "./conteudo-original";
 import { BORNES_PADRAO, ROTINA_LIMPEZA_PADRAO, SECOES_TECNICAS } from "./secoes-tecnicas";
 
 export const CAPITULOS = [
@@ -60,6 +61,7 @@ export type Ponto = { id: string; x: number; y: number; titulo: string; descrica
 export type Etapa = { id: string; titulo: string; descricao: string; foto: Imagem | null };
 export type Registro = { id: string; titulo: string; descricao: string; foto: Imagem | null };
 
+export type Norma = { id: string; codigo: string; descricao: string };
 export type Borne = { id: string; numero: string; cor: string; designacao: string };
 export type RotinaLimpeza = { id: string; momento: string; atividade: string; periodicidade: string };
 
@@ -73,7 +75,7 @@ export type DocumentoApoio = Registro & { url: string; gerarQr: boolean };
 export type Anexo = Registro & { tipo: string; referencia: string };
 
 export type Rascunho = {
-  versao: 5;
+  versao: 6;
   identificacao: {
     nome: string; codigo: string; fabricante: string; modelo: string;
     serie: string; patrimonio: string; revisao: string; data: string; idioma: string;
@@ -107,11 +109,13 @@ export type Rascunho = {
   rotinaLimpeza: RotinaLimpeza[];
   fotoChaveLigada: Imagem | null;
   fotoChaveDesligada: Imagem | null;
+  fotoFluxogramaSeguranca: Imagem | null;
+  normas: Norma[];
 };
 
 export function novoRascunho(): Rascunho {
   return {
-    versao: 5,
+    versao: 6,
     identificacao: { nome: "", codigo: "", fabricante: "", modelo: "", serie: "", patrimonio: "", revisao: "R00", data: new Date().toISOString().slice(0, 10), idioma: "Português" },
     dadosTecnicos: novosDadosTecnicos(), fotoPlaqueta: null, fotoPlaquetaEletrica: null, fotoPlaquetaSeguranca: null, fotosEmergencia: [],
     fotoCapa: null, adesivos: [], fotoIntervencao: null, componentes: [], textos: {},
@@ -120,6 +124,7 @@ export function novoRascunho(): Rascunho {
     fotoResetAlarmes: null, telasManutencao: [],
     textosSecoes: {}, bornesAlimentacao: BORNES_PADRAO.map(x=>({...x})),
     rotinaLimpeza: ROTINA_LIMPEZA_PADRAO.map(x=>({...x})), fotoChaveLigada: null, fotoChaveDesligada: null,
+    fotoFluxogramaSeguranca: null, normas: NORMAS_PADRAO.map(x=>({...x})),
   };
 }
 
@@ -128,7 +133,9 @@ export function textoDoCapitulo(r: Rascunho, numero: number) {
 }
 
 export function textoDaSecao(r: Rascunho, chave: string): string {
-  return r.textosSecoes?.[chave] ?? SECOES_TECNICAS[chave]?.texto ?? "";
+  const texto = r.textosSecoes?.[chave] ?? SECOES_TECNICAS[chave]?.texto ?? "";
+  // O modelo usa esta expressão como placeholder; evita imprimí-la literalmente.
+  return chave === "1.4" ? texto.replace("Fabricante: Nome do fabricante.", `Fabricante: ${r.identificacao.fabricante || "Não informado"}.`) : texto;
 }
 
 export function novoDocumentoApoio(): DocumentoApoio {
@@ -147,17 +154,19 @@ export function novoRegistro(): Registro {
   return { id: crypto.randomUUID(), titulo: "", descricao: "", foto: null };
 }
 
-/** Abre rascunhos das Etapas 1 a 4 sem apagar informações já cadastradas. */
+/** Abre rascunhos das Etapas 1 a 5 sem apagar informações já cadastradas. */
 export function normalizarRascunho(valor: unknown): Rascunho {
   if (!valor || typeof valor !== "object") throw new Error("Arquivo JSON inválido.");
   const bruto = valor as Partial<Rascunho> & { versao?: number };
-  if (![1, 2, 3, 4, 5].includes(bruto.versao ?? -1) || !bruto.identificacao ||
+  if (![1, 2, 3, 4, 5, 6].includes(bruto.versao ?? -1) || !bruto.identificacao ||
       !Array.isArray(bruto.componentes) || !Array.isArray(bruto.pontos) ||
       !bruto.textos || typeof bruto.textos !== "object") {
     throw new Error("Rascunho inválido ou incompatível com esta versão.");
   }
   return {
-    ...novoRascunho(), ...bruto, versao: 5,
+    ...novoRascunho(), ...bruto, versao: 6,
+    fotoFluxogramaSeguranca: bruto.fotoFluxogramaSeguranca ?? null,
+    normas: Array.isArray(bruto.normas) ? bruto.normas.map((n,i)=>({id:n.id ?? `norma-${i+1}`,codigo:n.codigo ?? "",descricao:n.descricao ?? ""})) : NORMAS_PADRAO.map(n=>({...n})),
     documentos: Array.isArray(bruto.documentos) ? bruto.documentos.map(d=>({ ...d, url: d.url ?? "", gerarQr: d.gerarQr ?? true })) : [],
     anexos: Array.isArray(bruto.anexos) ? bruto.anexos.map(a=>({ ...a, tipo: a.tipo ?? "Outro", referencia: a.referencia ?? "" })) : [],
     subtopicosModoManual: Array.isArray(bruto.subtopicosModoManual) ? bruto.subtopicosModoManual : [],

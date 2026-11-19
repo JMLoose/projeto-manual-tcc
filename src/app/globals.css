@@ -151,3 +151,13 @@ h3 { font-size:16px; color:var(--navy); margin:0; font-weight:700; }
 .cycle-step { border:1px solid #a7d2e0; background:white; padding:10px; border-radius:7px; display:inline-flex; gap:8px; align-items:center; color:#164b62; }
 .cycle-step span { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#086389; color:white; font-weight:800; }
 .cycle-step b { color:#1383a2; margin-left:4px; }
+
+/* Etapa 6: referências padronizadas e matriz de responsabilidades. */
+.fixed-image-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.fixed-image-grid div { border:1px solid #dfe9ee; padding:12px; background:#fcfdfe; border-radius:8px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+.fixed-image-grid img { width:100%; height:150px; object-fit:contain; }
+.fixed-image-grid span { color:#4c6673; font-size:12px; }
+.matrix-table { min-width:850px; }
+.matrix-table td:not(:first-child) { text-align:center; font-size:16px; font-weight:bold; }
+.matrix-table td:first-child { min-width:150px; font-size:12px; }
+@media (max-width:600px) { .fixed-image-grid { grid-template-columns:1fr; } }

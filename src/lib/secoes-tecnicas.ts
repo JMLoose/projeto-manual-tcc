@@ -1,9 +1,12 @@
+import { SECOES_MANUAL_ORIGINAL } from "./conteudo-original";
+
 /**
  * Seções padronizadas da Etapa 4, transcritas/organizadas com base no Manual Ajustado.docx.
  * A redação é carregada por padrão e pode ser adaptada no formulário por manual.
  * Revisão e aprovação técnica são necessárias antes de uso oficial.
  */
 export const SECOES_TECNICAS: Record<string, { titulo: string; texto: string }> = {
+  ...SECOES_MANUAL_ORIGINAL,
   "10.1": {
     titulo: "Equipamentos de proteção individual (EPIs)",
     texto: "EPIs são dispositivos ou acessórios de uso individual destinados à proteção do trabalhador contra riscos à saúde e à integridade física durante a execução de suas atividades. O uso adequado dos EPIs é obrigatório e regulamentado pela NR-6.\n\n• Óculos de proteção\n• Protetores auriculares\n• Luvas de segurança\n• Calçados de segurança\n• Creme protetor para as mãos\n\nSEGURANÇA! É responsabilidade do trabalhador utilizar os EPIs fornecidos corretamente, conservá-los e comunicar qualquer irregularidade. Verifique a adequação dos EPIs à avaliação de riscos da máquina."
