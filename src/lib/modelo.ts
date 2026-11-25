@@ -1,4 +1,5 @@
 import textos from "./textos-base.json";
+import type { GrupoInterface } from "./interface-operacao";
 import { NORMAS_PADRAO } from "./conteudo-original";
 import { BORNES_PADRAO, ROTINA_LIMPEZA_PADRAO, SECOES_TECNICAS } from "./secoes-tecnicas";
 
@@ -11,7 +12,9 @@ export const CAPITULOS = [
   "Montagem, transporte e suspensão",
   "Energização da máquina",
   "Elementos da máquina",
+  "Interface de operação",
   "Operando sistemas de segurança",
+  "Usuário",
   "Operação",
   "Limpeza da máquina",
   "Desmontagem, desativação e descarte",
@@ -21,7 +24,7 @@ export const CAPITULOS = [
   "Lista de anexos",
 ] as const;
 
-export const CAPITULOS_PADRAO = new Set<number>([3, 4, 5, 11, 12]);
+export const CAPITULOS_PADRAO = new Set<number>([3, 4, 5, 13, 14]);
 
 export const TEXTOS_BASE = textos as Record<string, string>;
 
@@ -60,6 +63,8 @@ export type Imagem = { id: string; nome: string; dados: string; largura: number;
 export type Ponto = { id: string; x: number; y: number; titulo: string; descricao: string; foto: Imagem | null };
 export type Etapa = { id: string; titulo: string; descricao: string; foto: Imagem | null };
 export type Registro = { id: string; titulo: string; descricao: string; foto: Imagem | null };
+/** Componente criado pelo usuário no capítulo 9, com imagem específica. */
+export type ComponenteInterfacePersonalizado = Registro & { grupo: GrupoInterface };
 
 export type Norma = { id: string; codigo: string; descricao: string };
 export type Borne = { id: string; numero: string; cor: string; designacao: string };
@@ -67,7 +72,7 @@ export type RotinaLimpeza = { id: string; momento: string; atividade: string; pe
 
 /** Subtópico variável dos modos de operação e do ciclo automático. */
 export type SubtopicoOperacao = Registro;
-/** Bloco do fluxograma do ciclo automático (10.6), separado do passo a passo de 10.2. */
+/** Bloco do fluxograma do ciclo automático (12.6), separado do passo a passo de 12.2. */
 export type EtapaCiclo = { id: string; titulo: string; descricao: string };
 /** Referências externas; QR gerado localmente, apenas quando a URL é válida. */
 export type DocumentoApoio = Registro & { url: string; gerarQr: boolean };
@@ -75,7 +80,7 @@ export type DocumentoApoio = Registro & { url: string; gerarQr: boolean };
 export type Anexo = Registro & { tipo: string; referencia: string };
 
 export type Rascunho = {
-  versao: 6;
+  versao: 7;
   identificacao: {
     nome: string; codigo: string; fabricante: string; modelo: string;
     serie: string; patrimonio: string; revisao: string; data: string; idioma: string;
@@ -89,6 +94,12 @@ export type Rascunho = {
   adesivos: Imagem[];
   fotoIntervencao: Imagem | null;
   componentes: string[];
+  interfaceOperacaoSelecionados: string[];
+  componentesInterfacePersonalizados: ComponenteInterfacePersonalizado[];
+  possuiTorreLuminosa: boolean;
+  possuiIhm: boolean;
+  fotoIhm: Imagem | null;
+  telasUsuario: Registro[];
   textos: Record<string, string>;
   imagemGeral: Imagem | null;
   utilizacaoMaquina: string;
@@ -115,10 +126,12 @@ export type Rascunho = {
 
 export function novoRascunho(): Rascunho {
   return {
-    versao: 6,
+    versao: 7,
     identificacao: { nome: "", codigo: "", fabricante: "", modelo: "", serie: "", patrimonio: "", revisao: "R00", data: new Date().toISOString().slice(0, 10), idioma: "Português" },
     dadosTecnicos: novosDadosTecnicos(), fotoPlaqueta: null, fotoPlaquetaEletrica: null, fotoPlaquetaSeguranca: null, fotosEmergencia: [],
-    fotoCapa: null, adesivos: [], fotoIntervencao: null, componentes: [], textos: {},
+    fotoCapa: null, adesivos: [], fotoIntervencao: null, componentes: [],
+    interfaceOperacaoSelecionados: [], componentesInterfacePersonalizados: [],
+    possuiTorreLuminosa: false, possuiIhm: false, fotoIhm: null, telasUsuario: [], textos: {},
     imagemGeral: null, utilizacaoMaquina: "", pontos: [], etapasOperacao: [], registros13: [], registros14: [], documentos: [], anexos: [],
     subtopicosModoManual: [], subtopicosModoAutomatico: [], subtopicosCiclo: [], etapasCiclo: [],
     fotoResetAlarmes: null, telasManutencao: [],
@@ -154,17 +167,38 @@ export function novoRegistro(): Registro {
   return { id: crypto.randomUUID(), titulo: "", descricao: "", foto: null };
 }
 
-/** Abre rascunhos das Etapas 1 a 5 sem apagar informações já cadastradas. */
+/** Renomeia apenas os prefixos numéricos da versão anterior (até a Etapa 6). */
+function migrarChavesTexto(registro: Record<string, string>): Record<string, string> {
+  const indices: Record<string, string> = { "9":"10", "10":"12", "11":"13", "12":"14", "13":"15", "14":"16", "15":"17", "16":"18" };
+  const saida: Record<string,string> = {};
+  for (const [chave, valor] of Object.entries(registro)) {
+    const match = /^(\d+)(\..+)?$/.exec(chave);
+    const antiga = match?.[1];
+    const nova = antiga && indices[antiga] ? indices[antiga] + (match?.[2] ?? "") : chave;
+    saida[nova] = valor;
+  }
+  return saida;
+}
+
+/** Abre rascunhos das Etapas 1 a 6, preservando suas edições por capítulo. */
 export function normalizarRascunho(valor: unknown): Rascunho {
   if (!valor || typeof valor !== "object") throw new Error("Arquivo JSON inválido.");
   const bruto = valor as Partial<Rascunho> & { versao?: number };
-  if (![1, 2, 3, 4, 5, 6].includes(bruto.versao ?? -1) || !bruto.identificacao ||
+  if (![1, 2, 3, 4, 5, 6, 7].includes(bruto.versao ?? -1) || !bruto.identificacao ||
       !Array.isArray(bruto.componentes) || !Array.isArray(bruto.pontos) ||
       !bruto.textos || typeof bruto.textos !== "object") {
     throw new Error("Rascunho inválido ou incompatível com esta versão.");
   }
   return {
-    ...novoRascunho(), ...bruto, versao: 6,
+    ...novoRascunho(), ...bruto, versao: 7,
+    textos: bruto.versao === 7 ? { ...bruto.textos } : migrarChavesTexto(bruto.textos),
+    interfaceOperacaoSelecionados: Array.isArray(bruto.interfaceOperacaoSelecionados) ? bruto.interfaceOperacaoSelecionados : [],
+    componentesInterfacePersonalizados: Array.isArray(bruto.componentesInterfacePersonalizados) ?
+      bruto.componentesInterfacePersonalizados.filter(c=>["botoes","seletoras","sinalizadoras"].includes(c.grupo)) : [],
+    possuiTorreLuminosa: bruto.possuiTorreLuminosa === true,
+    possuiIhm: bruto.possuiIhm === true,
+    fotoIhm: bruto.fotoIhm ?? null,
+    telasUsuario: Array.isArray(bruto.telasUsuario) ? bruto.telasUsuario : [],
     fotoFluxogramaSeguranca: bruto.fotoFluxogramaSeguranca ?? null,
     normas: Array.isArray(bruto.normas) ? bruto.normas.map((n,i)=>({id:n.id ?? `norma-${i+1}`,codigo:n.codigo ?? "",descricao:n.descricao ?? ""})) : NORMAS_PADRAO.map(n=>({...n})),
     documentos: Array.isArray(bruto.documentos) ? bruto.documentos.map(d=>({ ...d, url: d.url ?? "", gerarQr: d.gerarQr ?? true })) : [],
@@ -182,7 +216,8 @@ export function normalizarRascunho(valor: unknown): Rascunho {
     fotoPlaqueta: bruto.fotoPlaqueta ?? null,
     fotoPlaquetaEletrica: bruto.fotoPlaquetaEletrica ?? null,
     fotoPlaquetaSeguranca: bruto.fotoPlaquetaSeguranca ?? null,
-    textosSecoes: bruto.textosSecoes && typeof bruto.textosSecoes === "object" ? bruto.textosSecoes : {},
+    textosSecoes: bruto.textosSecoes && typeof bruto.textosSecoes === "object" ?
+      (bruto.versao === 7 ? bruto.textosSecoes : migrarChavesTexto(bruto.textosSecoes)) : {},
     bornesAlimentacao: Array.isArray(bruto.bornesAlimentacao) ? bruto.bornesAlimentacao : BORNES_PADRAO.map(x=>({...x})),
     rotinaLimpeza: Array.isArray(bruto.rotinaLimpeza) ? bruto.rotinaLimpeza : ROTINA_LIMPEZA_PADRAO.map(x=>({...x})),
     fotoChaveLigada: bruto.fotoChaveLigada ?? null,

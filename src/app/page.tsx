@@ -6,10 +6,11 @@ import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "@/lib/catalogo";
 import {
   CAPITULOS, CAPITULOS_PADRAO, COMPONENTES_SEGURANCA, SINALIZADORAS,
   TEXTOS_BASE, novoAnexo, novoDocumentoApoio, novaEtapaCiclo, novoRegistro, novoRascunho, normalizarRascunho, textoDoCapitulo, textoDaSecao,
-  type Etapa, type EtapaCiclo, type DocumentoApoio, type Anexo, type Imagem, type Ponto, type Rascunho, type Registro,
+  type Etapa, type EtapaCiclo, type DocumentoApoio, type Anexo, type Imagem, type Ponto, type Rascunho, type Registro, type ComponenteInterfacePersonalizado,
 } from "@/lib/modelo";
 import { BORNES_PADRAO, ROTINA_LIMPEZA_PADRAO, SECOES_TECNICAS } from "@/lib/secoes-tecnicas";
 import { NORMAS_PADRAO, COLUNAS_RESPONSABILIDADES, RESPONSABILIDADES_PADRAO } from "@/lib/conteudo-original";
+import { CATALOGO_INTERFACE, GRUPOS_INTERFACE, TORRE_LUMINOSA, descricaoIhm, gruposInterfacePresentes, NUMERO_USUARIO, type GrupoInterface } from "@/lib/interface-operacao";
 
 function Campo({ titulo, valor, mudar, dica, largo = false }: {
   titulo: string; valor: string; mudar: (v: string) => void; dica?: string; largo?: boolean;
@@ -38,7 +39,7 @@ function TextoPadraoSecao({ numero, valor, alterar, restaurar }: {
   const [aberto, setAberto] = useState(false);
   const secao = SECOES_TECNICAS[numero];
   return <div className="section-editor">
-    <div className="section-editor-head"><h4>{numero === "11" ? "Orientações de limpeza" : `${numero} ${secao.titulo}`}</h4>
+    <div className="section-editor-head"><h4>{numero === "13" ? "Orientações de limpeza" : `${numero} ${secao.titulo}`}</h4>
       <button className="btn btn-secondary btn-small" onClick={()=>setAberto(!aberto)}>{aberto ? "Concluir edição" : "Editar texto"}</button></div>
     {aberto ? <><Texto valor={valor} alterar={alterar} descricao="Texto padrão editável para esta máquina" />
       <button className="text-button" onClick={restaurar}>↺ Restaurar texto original desta seção</button></>
@@ -86,7 +87,7 @@ function EditorSubtopicos({ titulo, itens, mudar, prefixo, dica }: {
 
 function EditorCiclo({ itens, mudar }: { itens: EtapaCiclo[]; mudar: (v:EtapaCiclo[])=>void }) {
   const atualizar=(id:string,patch:Partial<EtapaCiclo>)=>mudar(itens.map(x=>x.id===id?{...x,...patch}:x));
-  return <Caixa titulo="10.6 Sequência do ciclo automático" nota="Fluxo linear">
+  return <Caixa titulo="12.6 Sequência do ciclo automático" nota="Fluxo linear">
     <p className="helper">Informe a sequência real de operação. Cada etapa possui um nome e uma descrição. A ordem aqui será a mesma do fluxograma no Word.</p>
     {itens.map((item,i)=><div key={item.id} className="repeat">
       <div className="repeat-top"><strong>{i+1}. {item.titulo || "Etapa não identificada"}</strong><div className="repeat-controls">
@@ -209,9 +210,95 @@ function ItemCatalogo({ id, titulo, descricao, selecionado, mudar }: {
   </label>;
 }
 
+
+/** Interface de operação independente da lista de segurança do capítulo 1. */
+function EditorInterfaceOperacao({ rascunho, mudar }: { rascunho:Rascunho; mudar:(patch:Partial<Rascunho>)=>void }) {
+  const escolhidos = rascunho.interfaceOperacaoSelecionados;
+  const personalizados = rascunho.componentesInterfacePersonalizados;
+  const titulos = gruposInterfacePresentes(escolhidos, personalizados, rascunho.possuiTorreLuminosa, rascunho.possuiIhm);
+  const atualizar = (id:string, patch:Partial<ComponenteInterfacePersonalizado>) => mudar({
+    componentesInterfacePersonalizados: personalizados.map(item=>item.id===id?{...item,...patch}:item),
+  });
+  const criarPersonalizado = (grupo:GrupoInterface) => mudar({
+    componentesInterfacePersonalizados: [...personalizados,{ ...novoRegistro(), grupo }],
+  });
+  return <>
+    {GRUPOS_INTERFACE.map(grupo=>{
+      const prefixo=titulos.find(x=>x.id===grupo.id)?.prefixo;
+      const predefinidos=CATALOGO_INTERFACE.filter(item=>item.grupo===grupo.id);
+      const proprios=personalizados.filter(item=>item.grupo===grupo.id);
+      return <Caixa key={grupo.id} titulo={prefixo ? `${prefixo} ${grupo.titulo}` : `Grupo opcional — ${grupo.titulo}`} nota="Seleção por componente">
+        <p className="helper">Marque os dispositivos existentes. Nome, foto e descrição dos componentes padronizados são incorporados automaticamente ao Word.</p>
+        <div className="check-list">{predefinidos.map(item=><label key={item.id} className="check-option catalog-card">
+          <input type="checkbox" checked={escolhidos.includes(item.id)} onChange={e=>mudar({interfaceOperacaoSelecionados:e.target.checked?[...escolhidos,item.id]:escolhidos.filter(x=>x!==item.id)})}/>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="catalog-thumb" src={item.imagem} alt={`Imagem padronizada: ${item.titulo}`}/>
+          <span><strong>{item.titulo}</strong><small>{item.descricao}</small>{item.aviso&&<small className="interface-aviso">{item.aviso}</small>}</span>
+        </label>)}</div>
+        {proprios.map((item,i)=><div className="repeat" key={item.id}>
+          <div className="repeat-top"><strong>{prefixo ? `${prefixo}.${predefinidos.filter(x=>escolhidos.includes(x.id)).length+i+1}` : "Novo"} — {item.titulo || "Componente personalizado"}</strong>
+            <div className="repeat-controls"><button className="btn btn-secondary btn-small" disabled={i===0} onClick={()=>mudar({componentesInterfacePersonalizados:trocarPersonalizado(personalizados,grupo.id,i,-1)})}>↑</button>
+            <button className="btn btn-secondary btn-small" disabled={i===proprios.length-1} onClick={()=>mudar({componentesInterfacePersonalizados:trocarPersonalizado(personalizados,grupo.id,i,1)})}>↓</button>
+            <button className="btn btn-danger btn-small" onClick={()=>mudar({componentesInterfacePersonalizados:personalizados.filter(x=>x.id!==item.id)})}>Excluir</button></div></div>
+          <Campo titulo="Nome do componente" valor={item.titulo} mudar={titulo=>atualizar(item.id,{titulo})}/>
+          <Texto descricao="Descrição técnica" valor={item.descricao} alterar={descricao=>atualizar(item.id,{descricao})}/>
+          <CampoImagem titulo="Foto do componente" valor={item.foto} alterar={foto=>atualizar(item.id,{foto})}/>
+          {(!item.titulo.trim() || !item.descricao.trim() || !item.foto)&&<p className="field-help">Pendente: informe nome, descrição e fotografia deste componente.</p>}
+        </div>)}
+        <button className="btn btn-secondary" onClick={()=>criarPersonalizado(grupo.id)}>＋ Adicionar {grupo.id==="botoes"?"botão":grupo.id==="seletoras"?"seletora":"sinalizadora"} personalizado(a)</button>
+      </Caixa>;
+    })}
+    <Caixa titulo={titulos.find(x=>x.id==="torre")?.prefixo ? `${titulos.find(x=>x.id==="torre")?.prefixo} Torre luminosa` : "Grupo opcional — Torre luminosa"} nota="Opcional">
+      <label className="check-option"><input type="checkbox" checked={rascunho.possuiTorreLuminosa} onChange={e=>mudar({possuiTorreLuminosa:e.target.checked})}/>
+        <span><strong>A máquina possui torre luminosa</strong><small>Ao marcar, serão incluídas a foto e a descrição do documento de referência.</small></span></label>
+      {rascunho.possuiTorreLuminosa&&<div className="interface-preview">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={TORRE_LUMINOSA.imagem} alt="Torre luminosa padronizada"/><p>{TORRE_LUMINOSA.descricao}</p>
+      </div>}
+    </Caixa>
+    <Caixa titulo={titulos.find(x=>x.id==="ihm")?.prefixo ? `${titulos.find(x=>x.id==="ihm")?.prefixo} IHM` : "Grupo opcional — IHM"} nota="Opcional">
+      <label className="check-option"><input type="checkbox" checked={rascunho.possuiIhm} onChange={e=>mudar({possuiIhm:e.target.checked})}/>
+        <span><strong>A máquina possui IHM</strong><small>A descrição é fixa; a fotografia deve ser enviada para esta máquina. A referência ao capítulo {NUMERO_USUARIO} é automática.</small></span></label>
+      {rascunho.possuiIhm&&<>
+        <p className="section-preview">{descricaoIhm()}</p>
+        <CampoImagem titulo="Fotografia da IHM instalada" valor={rascunho.fotoIhm} alterar={fotoIhm=>mudar({fotoIhm})}/>
+        {!rascunho.fotoIhm&&<p className="field-help">Pendente: inclua a fotografia da IHM para completar este item.</p>}
+      </>}
+    </Caixa>
+  </>;
+}
+
+function trocarPersonalizado(itens:ComponenteInterfacePersonalizado[], grupo:GrupoInterface, indice:number, deslocamento:-1|1) {
+  const indices=itens.map((v,i)=>v.grupo===grupo?i:-1).filter(i=>i>=0);
+  const destino=indice+deslocamento;
+  if(destino<0||destino>=indices.length)return itens;
+  const copia=[...itens];
+  [copia[indices[indice]],copia[indices[destino]]]=[copia[indices[destino]],copia[indices[indice]]];
+  return copia;
+}
+
+function EditorTelasUsuario({ itens, mudar }: { itens:Registro[]; mudar:(v:Registro[])=>void }) {
+  const atualizar=(id:string,patch:Partial<Registro>)=>mudar(itens.map(v=>v.id===id?{...v,...patch}:v));
+  return <Caixa titulo={`${NUMERO_USUARIO}. Telas e funcionalidades da IHM`} nota="Subtópicos dinâmicos">
+    <p className="helper">Cada tela cadastrada cria um subtópico ${NUMERO_USUARIO}.1, ${NUMERO_USUARIO}.2 etc., com título, fotografia e descrição. Você pode alterar a ordem a qualquer momento.</p>
+    {itens.map((item,i)=><div key={item.id} className="repeat">
+      <div className="repeat-top"><strong>{NUMERO_USUARIO}.{i+1} {item.titulo||"Nova tela"}</strong><div className="repeat-controls">
+        <button className="btn btn-secondary btn-small" disabled={i===0} onClick={()=>mudar(moverItem(itens,i,-1))}>↑</button>
+        <button className="btn btn-secondary btn-small" disabled={i===itens.length-1} onClick={()=>mudar(moverItem(itens,i,1))}>↓</button>
+        <button className="btn btn-danger btn-small" onClick={()=>mudar(itens.filter(x=>x.id!==item.id))}>Excluir</button>
+      </div></div>
+      <Campo titulo="Título da tela" valor={item.titulo} mudar={titulo=>atualizar(item.id,{titulo})}/>
+      <Texto descricao="Descrição das funções" valor={item.descricao} alterar={descricao=>atualizar(item.id,{descricao})}/>
+      <CampoImagem titulo="Fotografia ou captura da tela da IHM" valor={item.foto} alterar={foto=>atualizar(item.id,{foto})}/>
+      {(!item.titulo.trim() || !item.descricao.trim() || !item.foto)&&<p className="field-help">Pendente: informe título, descrição e fotografia para esta tela.</p>}
+    </div>)}
+    <button className="btn btn-secondary" onClick={()=>mudar([...itens,novoRegistro()])}>＋ Adicionar tela da IHM</button>
+  </Caixa>;
+}
+
 export default function Home() {
   const [rascunho, setRascunho] = useState<Rascunho>(() => novoRascunho());
-  const [pagina, setPagina] = useState(0); // 0 = cadastro; 1..16 = capítulos
+  const [pagina, setPagina] = useState(0); // 0 = cadastro; 1..18 = capítulos
   const [mostraEditor, setMostraEditor] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [mensagem, setMensagem] = useState("");
@@ -244,7 +331,7 @@ export default function Home() {
     try {
       if (arquivo.size > 35 * 1024 * 1024) throw new Error("Rascunho acima do limite de 35 MB.");
       const lido = normalizarRascunho(JSON.parse(await arquivo.text()));
-      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (compatível com as Etapas 1 a 6).");
+      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (compatível com as Etapas 1 a 6 e esta versão).");
     } catch(err) { setMensagem(err instanceof Error ? err.message : "Erro ao importar rascunho."); }
     event.target.value = "";
   };
@@ -278,13 +365,13 @@ export default function Home() {
           </button>;
         })}
       </nav>
-      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • ETAPA 6<br/>Sem banco de dados e sem IA</div>
+      <div className="sidebar-foot">PROTÓTIPO ACADÊMICO • AJUSTE APÓS ETAPA 6<br/>Sem banco de dados e sem IA</div>
     </aside>
 
     <main className="main-content">
       <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">● Desenvolvimento local</div></header>
 
-      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Etapa 6 — complementação dos conteúdos.</strong> Foram incluídas seções fixas dos capítulos 1, 2, 3 e 5, tabela de normas, matriz de responsabilidades e ilustrações de suspensão. Textos técnicos e normas precisam de validação antes do uso oficial. A fidelidade visual definitiva ficará para a Etapa 7.</span></div>
+      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Atualização após a Etapa 6.</strong> Foram incluídos os capítulos 9 (Interface de operação) e 11 (Usuário), passando a 18 capítulos. Os demais foram renumerados. Os rascunhos anteriores podem ser importados. A formatação definitiva do Word fica para a Etapa 7.</span></div>
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
@@ -304,7 +391,7 @@ export default function Home() {
       </>}
 
       {pagina>0 && <>
-        {![5,6,7,11,12,15,16].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
+        {![5,6,7,11,13,14,17,18].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
           <div className="row-spread"><p className="helper">O texto original foi carregado do manual comentado. Nesta etapa incluímos trechos-base; a migração integral de todas as caixas, tabelas e figuras será feita progressivamente.</p><button className="btn btn-secondary btn-small" onClick={()=>setMostraEditor(!mostraEditor)}>{mostraEditor?"Fechar editor":"Editar texto"}</button></div>
           {mostraEditor ? <>
             <Texto descricao="Texto para este capítulo" valor={textoDoCapitulo(rascunho,pagina)} alterar={v=>definirTexto(pagina,v)} />
@@ -313,12 +400,12 @@ export default function Home() {
           {capituloFixo && <div className="good-note">✓ O usuário não precisa preencher este capítulo para gerar o documento.</div>}
         </Caixa>}
 
-        {[1,2,3,5,6,7,10,11,12,15,16].includes(pagina) && <Caixa titulo="Conteúdo técnico padronizado" nota="Editável por seção">
+        {[1,2,3,5,6,7,12,13,14,17,18].includes(pagina) && <Caixa titulo="Conteúdo técnico padronizado" nota="Editável por seção">
           <p className="helper">Estas seções já são preenchidas com o conteúdo padrão do manual. Você só precisa editá-las se houver uma necessidade específica da máquina. Elas aparecem automaticamente no Word e no sumário.</p>
           {Object.keys(SECOES_TECNICAS).filter(chave => Number(chave.split(".")[0])===pagina).sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true})).map(chave => <TextoPadraoSecao
             key={chave} numero={chave} valor={textoDaSecao(rascunho,chave)}
             alterar={valor=>definirTextoSecao(chave,valor)} restaurar={()=>restaurarTextoSecao(chave)} />)}
-          {![10].includes(pagina) && rascunho.textos[String(pagina)] && rascunho.textos[String(pagina)] !== TEXTOS_BASE[String(pagina)] &&
+          {![12].includes(pagina) && rascunho.textos[String(pagina)] && rascunho.textos[String(pagina)] !== TEXTOS_BASE[String(pagina)] &&
             <div className="legacy-note"><strong>Texto adicional preservado de um rascunho anterior:</strong>
               <Texto valor={rascunho.textos[String(pagina)]} alterar={valor=>definirTexto(pagina,valor)}/>
               <p className="field-help">Este texto será inserido como observação complementar no Word. Não substitui os subtópicos estruturados acima.</p></div>}
@@ -369,7 +456,7 @@ export default function Home() {
           </Caixa>
         </>}
 
-        {pagina===11 && <Caixa titulo="Rotina de limpeza" nota="Tabela padrão editável">
+        {pagina===13 && <Caixa titulo="Rotina de limpeza" nota="Tabela padrão editável">
           <p className="helper">As quatro tarefas iniciais vêm da tabela do manual-base. Ajuste somente se a rotina for diferente nesta máquina.</p>
           <div className="tech-table-scroll"><table className="tech-table"><thead><tr><th>Momento</th><th>Atividade</th><th>Periodicidade</th><th></th></tr></thead><tbody>
             {rascunho.rotinaLimpeza.map((item,i)=><tr key={item.id}>
@@ -469,8 +556,19 @@ export default function Home() {
           </Caixa>
         </>}
 
-        {pagina===9 && <Caixa titulo="Operando os sistemas de segurança" nota="Reaproveita capítulo 1">
-          <p className="helper">O capítulo 9 usa automaticamente os componentes selecionados no capítulo 1, com as fotos e descrições específicas de operação do manual-base. Se nenhum desses três for marcado, não serão criados seus subtópicos.</p>
+        {pagina===9 && <EditorInterfaceOperacao rascunho={rascunho} mudar={alterar}/>}
+
+        {pagina===11 && <>
+          <Caixa titulo="Capítulo 11 — Usuário" nota="Sempre presente no manual">
+            {rascunho.possuiIhm ? <p className="helper">A máquina possui IHM. As telas cadastradas abaixo aparecem no Word com a numeração de subtópicos correspondente.</p> :
+            <div className="good-note">Não se aplica a este equipamento. Marque a opção IHM no capítulo 9 caso a máquina possua uma interface homem-máquina.</div>}
+            {!rascunho.possuiIhm && rascunho.telasUsuario.length>0 && <p className="field-help">Existem telas salvas neste rascunho. Elas estão preservadas, mas não serão incluídas no Word enquanto a opção IHM estiver desmarcada.</p>}
+          </Caixa>
+          {rascunho.possuiIhm && <EditorTelasUsuario itens={rascunho.telasUsuario} mudar={telasUsuario=>alterar({telasUsuario})}/>}
+        </>}
+
+        {pagina===10 && <Caixa titulo="Operando os sistemas de segurança" nota="Reaproveita capítulo 1">
+          <p className="helper">O capítulo 10 usa automaticamente os componentes selecionados no capítulo 1, com as fotos e descrições específicas de operação do manual-base. Se nenhum desses três for marcado, não serão criados seus subtópicos.</p>
           <div className="operations-preview">{OPERACAO_SEGURANCA.map(item=><div className={`operation-card ${componenteSelecionado(item.id)?"operation-selected":""}`} key={item.id}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={item.imagem} alt={item.legenda}/><div><strong>{componenteSelecionado(item.id)?"✓ Incluído: ":"○ Não incluído: "}{item.titulo}</strong><p>{item.descricao.split("\n")[0]}</p></div>
@@ -478,14 +576,14 @@ export default function Home() {
           <button className="btn btn-secondary btn-small" onClick={()=>mudarPagina(1)}>Alterar seleção no capítulo 1</button>
         </Caixa>}
 
-        {pagina===10 && <>
+        {pagina===12 && <>
           <Caixa titulo="Orientação da estrutura do capítulo 10" nota="6 seções">
-            <p className="helper">10.1 (EPIs) e 10.3 (alarmes) usam textos padrão editáveis. Em 10.4, 10.5 e 10.6, você pode criar subtópicos. O formulário de etapas do 10.2 continua disponível abaixo.</p>
+            <p className="helper">12.1 (EPIs) e 12.3 (alarmes) usam textos padrão editáveis. Em 12.4, 12.5 e 12.6, você pode criar subtópicos. O formulário de etapas do 12.2 continua disponível abaixo.</p>
           </Caixa>
-          <Caixa titulo="10.3 Resetando alarmes — imagem específica" nota="Opcional">
+          <Caixa titulo="12.3 Resetando alarmes — imagem específica" nota="Opcional">
             <CampoImagem titulo="Fotografia da tela ou do comando de reset de alarmes" valor={rascunho.fotoResetAlarmes} alterar={fotoResetAlarmes=>alterar({fotoResetAlarmes})}/>
           </Caixa>
-          <Caixa titulo="10.2 Operação da máquina" nota="Etapas dinâmicas">
+          <Caixa titulo="12.2 Operação da máquina" nota="Etapas dinâmicas">
             <p className="helper">Cadastre as tarefas na sequência real de operação: título, descrição e foto. Use as setas para reordenar. A prévia mostra o fluxo em sequência; o Word exporta cada etapa com texto e fotografia editáveis, conectadas por setas.</p>
             {etapas.map((etapa,i)=><div className="repeat" key={etapa.id}>
               <div className="repeat-top"><strong>Etapa {i+1} — {etapa.titulo || "Sem título"}</strong><div className="repeat-controls">
@@ -504,27 +602,27 @@ export default function Home() {
             <p className="helper">Fluxo sequencial simples (início → etapas → fim). Ramificações de decisão, alarmes e condições especiais serão definidas numa versão posterior.</p>
             <FluxogramaPreview etapas={etapas}/>
           </Caixa>
-          <EditorSubtopicos titulo="10.4 Modo manual" prefixo="10.4" dica="Adicione os movimentos disponíveis na máquina (título, descrição e fotografia opcional)." itens={rascunho.subtopicosModoManual} mudar={subtopicosModoManual=>alterar({subtopicosModoManual})}/>
-          <EditorSubtopicos titulo="10.5 Operando no modo automático" prefixo="10.5" dica="Descreva pré-requisitos, início de ciclo e procedimentos específicos para esta máquina." itens={rascunho.subtopicosModoAutomatico} mudar={subtopicosModoAutomatico=>alterar({subtopicosModoAutomatico})}/>
+          <EditorSubtopicos titulo="12.4 Modo manual" prefixo="12.4" dica="Adicione os movimentos disponíveis na máquina (título, descrição e fotografia opcional)." itens={rascunho.subtopicosModoManual} mudar={subtopicosModoManual=>alterar({subtopicosModoManual})}/>
+          <EditorSubtopicos titulo="12.5 Operando no modo automático" prefixo="12.5" dica="Descreva pré-requisitos, início de ciclo e procedimentos específicos para esta máquina." itens={rascunho.subtopicosModoAutomatico} mudar={subtopicosModoAutomatico=>alterar({subtopicosModoAutomatico})}/>
           <EditorCiclo itens={rascunho.etapasCiclo} mudar={etapasCiclo=>alterar({etapasCiclo})}/>
-          <EditorSubtopicos titulo="10.6 Informações complementares do ciclo" prefixo="10.6" dica="Subtópicos opcionais, por exemplo pausa e retomada do ciclo." itens={rascunho.subtopicosCiclo} mudar={subtopicosCiclo=>alterar({subtopicosCiclo})}/>
+          <EditorSubtopicos titulo="12.6 Informações complementares do ciclo" prefixo="12.6" dica="Subtópicos opcionais, por exemplo pausa e retomada do ciclo." itens={rascunho.subtopicosCiclo} mudar={subtopicosCiclo=>alterar({subtopicosCiclo})}/>
         </>}
 
-        {pagina===13 && <EditorRegistros titulo="Problemas conhecidos" dica="Campos provisórios: título, descrição e fotografia." itens={rascunho.registros13} mudar={registros13=>alterar({registros13})}/>}
-        {pagina===14 && <EditorRegistros titulo="Manutenção" dica="Campos provisórios: os planos de manutenção serão estruturados com mais detalhes depois." itens={rascunho.registros14} mudar={registros14=>alterar({registros14})}/>}
-        {pagina===15 && <>
+        {pagina===15 && <EditorRegistros titulo="Problemas conhecidos" dica="Campos provisórios: título, descrição e fotografia." itens={rascunho.registros13} mudar={registros13=>alterar({registros13})}/>}
+        {pagina===16 && <EditorRegistros titulo="Manutenção" dica="Campos provisórios: os planos de manutenção serão estruturados com mais detalhes depois." itens={rascunho.registros14} mudar={registros14=>alterar({registros14})}/>}
+        {pagina===17 && <>
           <EditorDocumentos itens={rascunho.documentos} mudar={documentos=>alterar({documentos})}/>
-          <Caixa titulo="15.1 Telas de configuração de manutenção" nota="Fotos opcionais">
+          <Caixa titulo="17.1 Telas de configuração de manutenção" nota="Fotos opcionais">
             <GaleriaImagens titulo="Imagens das telas de manutenção" imagens={rascunho.telasManutencao} alterar={telasManutencao=>alterar({telasManutencao})} descricao="Insira somente imagens sem senhas ou outros dados sensíveis visíveis."/>
           </Caixa>
         </>}
-        {pagina===16 && <EditorAnexos itens={rascunho.anexos} mudar={anexos=>alterar({anexos})}/>}
+        {pagina===18 && <EditorAnexos itens={rascunho.anexos} mudar={anexos=>alterar({anexos})}/>}
       </>}
 
       {mensagem && <div className="message" role="status">{mensagem}</div>}
       <footer className="bottom-actions">
         <div className="draft-actions"><button className="btn btn-secondary" onClick={exportarJson}>↓ Salvar rascunho JSON</button><button className="btn btn-secondary" onClick={()=>importacaoRef.current?.click()}>↑ Importar rascunho</button><input ref={importacaoRef} className="hidden-input" type="file" accept="application/json,.json" onChange={importarJson}/></div>
-        <div className="right-actions">{pagina>0&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina-1)}>← Anterior</button>}{pagina<16&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina+1)}>Próximo →</button>}<button className="btn btn-primary" onClick={gerarWord} disabled={gerando}>{gerando?"Gerando...":"▣ Gerar Word"}</button></div>
+        <div className="right-actions">{pagina>0&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina-1)}>← Anterior</button>}{pagina<CAPITULOS.length&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina+1)}>Próximo →</button>}<button className="btn btn-primary" onClick={gerarWord} disabled={gerando}>{gerando?"Gerando...":"▣ Gerar Word"}</button></div>
       </footer>
     </main>
   </div>;

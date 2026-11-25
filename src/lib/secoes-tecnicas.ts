@@ -7,35 +7,35 @@ import { SECOES_MANUAL_ORIGINAL } from "./conteudo-original";
  */
 export const SECOES_TECNICAS: Record<string, { titulo: string; texto: string }> = {
   ...SECOES_MANUAL_ORIGINAL,
-  "10.1": {
+  "12.1": {
     titulo: "Equipamentos de proteção individual (EPIs)",
     texto: "EPIs são dispositivos ou acessórios de uso individual destinados à proteção do trabalhador contra riscos à saúde e à integridade física durante a execução de suas atividades. O uso adequado dos EPIs é obrigatório e regulamentado pela NR-6.\n\n• Óculos de proteção\n• Protetores auriculares\n• Luvas de segurança\n• Calçados de segurança\n• Creme protetor para as mãos\n\nSEGURANÇA! É responsabilidade do trabalhador utilizar os EPIs fornecidos corretamente, conservá-los e comunicar qualquer irregularidade. Verifique a adequação dos EPIs à avaliação de riscos da máquina."
   },
-  "10.3": {
+  "12.3": {
     titulo: "Resetando alarmes",
     texto: "NOTA! Acompanhe os alarmes com as equipes de produção e manutenção.\n\nNOTA! Alguns alarmes serão resetados automaticamente quando resolvidos; outros precisarão de um comando para serem resetados. Verificar as orientações do fabricante e o funcionamento específico da máquina."
   },
-  "10.4": {
+  "12.4": {
     titulo: "Modo manual",
     texto: "ATENÇÃO! Somente pessoas devidamente treinadas e habilitadas devem operar este equipamento.\n\nPERIGO! Os movimentos e energias desta máquina podem provocar lesões severas e fatais se operada sob condições perigosas.\n\nPara movimentar elementos da máquina no modo manual, as condições de alarme devem estar ausentes, incluindo botões de emergência pressionados. Descreva nos subtópicos abaixo os movimentos disponíveis nesta máquina."
   },
-  "10.5": {
+  "12.5": {
     titulo: "Operando no modo automático",
     texto: "Antes da operação em modo automático, confirme a ausência de alarmes e o atendimento das condições de segurança e de preparação especificadas para a máquina. Detalhe nos subtópicos abaixo os procedimentos, comandos e pré-requisitos específicos do equipamento."
   },
-  "10.6": {
+  "12.6": {
     titulo: "Ciclo automático",
     texto: "O ciclo automático realiza operações sequenciais de acordo com as condições e os parâmetros estabelecidos para a máquina. Registre abaixo a ordem real das operações, a descrição do ciclo e eventuais procedimentos específicos de pausa ou retomada."
   },
-  "15": {
+  "17": {
     titulo: "Documentos de apoio",
     texto: "Esta seção apresenta referências de manuais e documentos de apoio relacionados aos componentes da máquina.\n\nNOTA! Os acessos por QR Code foram gerados na criação deste manual. Caso o responsável pelo conteúdo altere o endereço, o QR Code poderá deixar de funcionar."
   },
-  "15.1": {
+  "17.1": {
     titulo: "Telas de configuração de manutenção",
     texto: "Nessas telas se encontram os parâmetros de manutenção da máquina.\n\nATENÇÃO! O acesso às telas de manutenção pode ser protegido por senha. Os parâmetros devem ser alterados apenas por pessoal autorizado e capacitado."
   },
-  "16": {
+  "18": {
     titulo: "Lista de anexos",
     texto: "Abaixo está a relação dos documentos encaminhados junto com a máquina. Esses documentos são complementares e auxiliam a compreensão de seu funcionamento, operação, manutenção e segurança."
   },
@@ -64,15 +64,15 @@ export const SECOES_TECNICAS: Record<string, { titulo: string; texto: string }> 
     titulo: "Desligando a máquina",
     texto: "Para desligar a máquina, girar a chave geral no sentido anti-horário para a posição OFF.\n\nPERIGO! Alguns componentes do painel podem permanecer energizados mesmo com a chave geral desligada.\n\nATENÇÃO! Intervenções somente deverão ser realizadas por profissionais treinados e autorizados.\n\nATENÇÃO! A chave geral do painel somente deverá ser manobrada com a máquina em repouso. Desligar a chave geral com a máquina em funcionamento poderá comprometer o funcionamento da máquina e/ou de seus componentes."
   },
-  "11": {
+  "13": {
     titulo: "Limpeza da máquina",
     texto: "Para a limpeza da máquina, não utilizar produtos corrosivos ou prejudiciais à saúde ou ao meio ambiente. Cuidar para que os produtos de limpeza sejam descartados sem poluir o meio ambiente.\n\nNão devem ser utilizados, para a limpeza, jatos de vapor, jatos de água ou ar comprimido, para evitar o risco de penetração de sujeira e produtos de limpeza nas guias e vedações.\n\nSEGURANÇA! Utilize os EPIs conforme indicado. O não cumprimento acarreta riscos à segurança e à saúde ocupacional."
   },
-  "12.1": {
+  "14.1": {
     titulo: "Desmontagem e desativação",
     texto: "PERIGO! A desmontagem da máquina deverá ser realizada somente por profissionais treinados e autorizados.\n\nAntes de começar a desmontagem da máquina, é necessário tomar algumas precauções:\n\n- Desligar a chave geral da máquina, conforme os itens 1.6 e 7.4 deste manual.\n- Desligar/desativar a alimentação que chega até a máquina no painel da fábrica.\n- Despressurizar sistemas hidráulicos, pneumáticos, de lubrificação e refrigeração antes de soltar tubulações ou mangueiras.\n- Remover o óleo ou graxa dos tanques/reservatórios de unidades hidráulicas, lubrificação e refrigeração.\n- Partes de peso elevado devem ser removidas com auxílio de equipamentos adequados. Verificar o item 6.2.\n\nPERIGO! Serviços em unidades hidráulicas, pneumáticas, de lubrificação e refrigeração devem ser executados apenas por profissionais treinados e autorizados.\n\nATENÇÃO! Durante a movimentação de cargas, manter distância e utilizar pessoal habilitado.\n\nSEGURANÇA! Utilize os EPIs conforme indicado."
   },
-  "12.2": {
+  "14.2": {
     titulo: "Descarte",
     texto: "O descarte dos componentes da máquina deverá respeitar a política WEG para descarte de resíduos.\n\nATENÇÃO! O descarte inadequado dos componentes da máquina poderá ocasionar danos ao meio ambiente."
   },

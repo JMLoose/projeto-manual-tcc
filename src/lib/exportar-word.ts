@@ -1,5 +1,6 @@
 import { CAPITULOS, COMPONENTES_SEGURANCA, SINALIZADORAS, TEXTOS_BASE, textoDoCapitulo, textoDaSecao, type Imagem, type Rascunho } from "./modelo";
 import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "./catalogo";
+import { CATALOGO_INTERFACE, GRUPOS_INTERFACE, TORRE_LUMINOSA, descricaoIhm, gruposInterfacePresentes, NUMERO_USUARIO } from "./interface-operacao";
 import { COLUNAS_RESPONSABILIDADES, RESPONSABILIDADES_PADRAO } from "./conteudo-original";
 
 // Geração inteiramente no navegador: não envia dados a servidores nem precisa de banco.
@@ -68,6 +69,8 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     ...COMPONENTES_SEGURANCA.filter(c => r.componentes.includes(c.id)).map(c => IMAGENS_CATALOGO[c.id]),
     ...SINALIZADORAS.filter(c => r.componentes.includes(c.id)).map(c => IMAGENS_CATALOGO[c.id]),
     ...OPERACAO_SEGURANCA.filter(c => r.componentes.includes(c.id)).map(c => c.imagem),
+    ...CATALOGO_INTERFACE.filter(c => r.interfaceOperacaoSelecionados.includes(c.id)).map(c=>c.imagem),
+    ...(r.possuiTorreLuminosa ? [TORRE_LUMINOSA.imagem] : []),
     "/ilustracoes/suspensao-olhal.png", "/ilustracoes/uso-empilhadeira.png",
   ];
   const imagensPadrao = new Map<string, Imagem>();
@@ -97,16 +100,21 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     blocos.push(new Paragraph({ text: "", spacing: { after: 120 } }));
   };
   /** Imagem e descrição no mesmo bloco, sem numeração de figura, como no catálogo-base. */
-  const componenteComImagem = (titulo: string, descricao: string, imagem: Imagem | undefined) => {
-    if (!imagem) throw new Error(`Imagem ausente para ${titulo}`);
+  const componenteComImagem = (titulo: string, descricao: string, imagem: Imagem | null | undefined) => {
+    if (!imagem) {
+      texto(descricao || "Descrição pendente");
+      texto("[Fotografia do componente pendente]");
+      return;
+    }
     const wOrig = Math.max(1, imagem.largura);
     const hOrig = Math.max(1, imagem.altura);
     const escala = Math.min(123 / wOrig, 112 / hOrig, 1);
     const w = Math.max(1, Math.round(wOrig * escala));
     const h = Math.max(1, Math.round(hOrig * escala));
     blocos.push(new Table({ width: { size: 9200, type: WidthType.DXA }, rows: [new TableRow({ children: [
-      new TableCell({ width: { size: 2400, type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: bytesDaImagem(imagem), type: "png", transformation: { width: w, height: h } })] })] }),
-      new TableCell({ width: { size: 6800, type: WidthType.DXA }, children: [new Paragraph({ text: descricao, alignment: AlignmentType.JUSTIFIED })] }),
+      new TableCell({ width: { size: 2400, type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: bytesDaImagem(imagem), type: imagem.dados.startsWith("data:image/png") ? "png" : "jpg", transformation: { width: w, height: h } })] })] }),
+      new TableCell({ width: { size: 6800, type: WidthType.DXA }, children:
+        (descricao || "Descrição pendente").split("\n").filter(Boolean).map(parte=>new Paragraph({ text: parte, alignment: AlignmentType.JUSTIFIED, spacing:{after:70} })) }),
     ] })] }));
     blocos.push(new Paragraph({ text: "", spacing: { after: 85 } }));
   };
@@ -191,13 +199,13 @@ export async function exportarWord(r: Rascunho): Promise<void> {
   blocos.push(new Paragraph({ text: "Caso os números de páginas não apareçam, abra o arquivo no Word e utilize Referências → Atualizar Sumário.", spacing: { before: 150 } }));
 
   const geralNumerada = await fotoComPontos(r);
-  for (let n = 1; n <= 16; n++) {
+  for (let n = 1; n <= CAPITULOS.length; n++) {
     titulo1(`${n} ${CAPITULOS[n-1].toUpperCase()}`);
     // Para capítulos estruturados, não repita o texto introdutório parcial da Etapa 3.
-    const estruturado = [2, 3, 5, 6, 7, 11, 12, 15, 16].includes(n);
+    const estruturado = [2, 3, 5, 6, 7, 11, 13, 14, 17, 18].includes(n);
     const conteudo = textoDoCapitulo(r, n);
     if (!estruturado && conteudo.trim()) texto(conteudo);
-    if (estruturado && ![2, 3, 5].includes(n) && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
+    if (estruturado && ![2, 3, 5, 11].includes(n) && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
       blocos.push(new Paragraph({ children: [new TextRun({ text: "Observações adicionais (rascunho anterior)", bold: true })] }));
       texto(r.textos[String(n)]);
     }
@@ -320,16 +328,16 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       texto(textoDaSecao(r, "7.4"));
       figura(r.fotoChaveDesligada, "Desligando a máquina — chave geral na posição OFF");
     }
-    if (n === 11) {
-      texto(textoDaSecao(r, "11"));
+    if (n === 13) {
+      texto(textoDaSecao(r, "13"));
       tabelaTresColunas(["Momento", "Atividade de limpeza", "Periodicidade"],
         r.rotinaLimpeza.map(item=>[item.momento,item.atividade,item.periodicidade]));
     }
-    if (n === 12) {
-      titulo2("12.1 Desmontagem e desativação");
-      texto(textoDaSecao(r, "12.1"));
-      titulo2("12.2 Descarte");
-      texto(textoDaSecao(r, "12.2"));
+    if (n === 14) {
+      titulo2("14.1 Desmontagem e desativação");
+      texto(textoDaSecao(r, "14.1"));
+      titulo2("14.2 Descarte");
+      texto(textoDaSecao(r, "14.2"));
     }
     if (n === 8) {
       texto("PERIGO! Intervenções em qualquer elemento da máquina, mencionado aqui ou não, devem ser realizadas por pessoal treinado e autorizado, observando as medidas de segurança específicas para a tarefa em questão.\n\nSEGURANÇA! Utilize os EPIs conforme indicado.");
@@ -345,21 +353,59 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       });
     }
     if (n === 9) {
+      const grupos=gruposInterfacePresentes(r.interfaceOperacaoSelecionados,r.componentesInterfacePersonalizados,r.possuiTorreLuminosa,r.possuiIhm);
+      for (const grupo of grupos) {
+        titulo2(`${grupo.prefixo} ${grupo.titulo}`);
+        if (GRUPOS_INTERFACE.some(g=>g.id===grupo.id)) {
+          const predefinidos=CATALOGO_INTERFACE.filter(c=>c.grupo===grupo.id && r.interfaceOperacaoSelecionados.includes(c.id));
+          const personalizados=r.componentesInterfacePersonalizados.filter(c=>c.grupo===grupo.id);
+          [...predefinidos,...personalizados].forEach((item,i)=>{
+            titulo3(`${grupo.prefixo}.${i+1} ${item.titulo || `Componente ${i+1}`}`);
+            const descricao=item.descricao.trim() || "[Descrição do componente pendente]";
+            if("imagem" in item) componenteComImagem(item.titulo,descricao,imagensPadrao.get(item.imagem));
+            else componenteComImagem(item.titulo,descricao,item.foto);
+            if("aviso" in item && item.aviso) texto(item.aviso);
+          });
+        } else if(grupo.id==="torre") {
+          componenteComImagem(TORRE_LUMINOSA.titulo,TORRE_LUMINOSA.descricao,imagensPadrao.get(TORRE_LUMINOSA.imagem));
+        } else if(grupo.id==="ihm") {
+          texto(descricaoIhm(NUMERO_USUARIO));
+          figura(r.fotoIhm,"Interface homem-máquina");
+          if(!r.fotoIhm) texto("[Fotografia da IHM pendente]");
+        }
+      }
+      if(!grupos.length) texto("Nenhum componente de interface de operação foi selecionado para esta máquina.");
+    }
+    if (n === 11) {
+      if (!r.possuiIhm) {
+        texto("Não se aplica a este equipamento.");
+      } else if(!r.telasUsuario.length) {
+        texto("[Telas da IHM ainda não cadastradas.]");
+      } else {
+        r.telasUsuario.forEach((item,i)=>{
+          titulo2(`${NUMERO_USUARIO}.${i+1} ${item.titulo.trim() || `Tela ${i+1}`}`);
+          texto(item.descricao.trim() || "[Descrição da tela pendente]");
+          figura(item.foto,item.titulo.trim() || `Tela da IHM ${i+1}`);
+          if(!item.foto) texto("[Fotografia da tela pendente]");
+        });
+      }
+    }
+    if (n === 10) {
       const selecao = OPERACAO_SEGURANCA.filter(item => r.componentes.includes(item.id));
       selecao.forEach((item, i) => {
-        titulo2(`9.${i + 1} ${item.titulo}`);
+        titulo2(`10.${i + 1} ${item.titulo}`);
         texto(item.descricao);
         figura(imagensPadrao.get(item.imagem) ?? null, item.legenda);
       });
     }
-    if (n === 10) {
-      titulo2("10.1 EPIs");
-      texto(textoDaSecao(r, "10.1"));
-      titulo2("10.2 Operação da máquina");
+    if (n === 12) {
+      titulo2("12.1 EPIs");
+      texto(textoDaSecao(r, "12.1"));
+      titulo2("12.2 Operação da máquina");
       if (r.etapasOperacao.length) blocos.push(new Paragraph({ text: "Fluxo sequencial de operação", alignment: AlignmentType.CENTER,
         spacing: { before: 100, after: 180 } }));
       r.etapasOperacao.forEach((etapa, i) => {
-        titulo3(`10.2.${i+1} ${etapa.titulo || `Etapa ${i+1}`}`);
+        titulo3(`12.2.${i+1} ${etapa.titulo || `Etapa ${i+1}`}`);
         const descricao = etapa.descricao.trim() || "[Descrição da etapa pendente]";
         blocos.push(new Table({ width: { size: 9150, type: WidthType.DXA }, rows: [
           new TableRow({ children: [new TableCell({ shading: { fill: "EFF8FC" },
@@ -373,8 +419,8 @@ export async function exportarWord(r: Rascunho): Promise<void> {
         if (i < r.etapasOperacao.length - 1) blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 90, after: 100 },
           children: [new TextRun({ text: "↓", bold: true, size: 32, color: "167E9B" })] }));
       });
-      titulo2("10.3 Resetando alarmes");
-      texto(textoDaSecao(r, "10.3"));
+      titulo2("12.3 Resetando alarmes");
+      texto(textoDaSecao(r, "12.3"));
       figura(r.fotoResetAlarmes, "Resetando alarmes");
       const subtopicos = (prefixo: string, itens: typeof r.subtopicosModoManual) => {
         itens.forEach((item, i)=>{
@@ -383,14 +429,14 @@ export async function exportarWord(r: Rascunho): Promise<void> {
           figura(item.foto, item.titulo || `Procedimento ${i+1}`);
         });
       };
-      titulo2("10.4 Modo manual");
-      texto(textoDaSecao(r, "10.4"));
-      subtopicos("10.4", r.subtopicosModoManual);
-      titulo2("10.5 Operando no modo automático");
-      texto(textoDaSecao(r, "10.5"));
-      subtopicos("10.5", r.subtopicosModoAutomatico);
-      titulo2("10.6 Ciclo automático");
-      texto(textoDaSecao(r, "10.6"));
+      titulo2("12.4 Modo manual");
+      texto(textoDaSecao(r, "12.4"));
+      subtopicos("12.4", r.subtopicosModoManual);
+      titulo2("12.5 Operando no modo automático");
+      texto(textoDaSecao(r, "12.5"));
+      subtopicos("12.5", r.subtopicosModoAutomatico);
+      titulo2("12.6 Ciclo automático");
+      texto(textoDaSecao(r, "12.6"));
       if (r.etapasCiclo.length) {
         blocos.push(new Paragraph({ text: "Sequência das etapas do ciclo automático", spacing: { before: 180, after: 120 } }));
         r.etapasCiclo.forEach((etapa,i)=>{
@@ -401,18 +447,18 @@ export async function exportarWord(r: Rascunho): Promise<void> {
           if(i<r.etapasCiclo.length-1) blocos.push(new Paragraph({ alignment:AlignmentType.CENTER,children:[new TextRun({text:"↓",size:30,color:"167E9B"})],spacing:{before:70,after:70} }));
         });
       }
-      subtopicos("10.6",r.subtopicosCiclo);
+      subtopicos("12.6",r.subtopicosCiclo);
     }
-    if (n === 13 || n === 14) {
-      const registros = n === 13 ? r.registros13 : r.registros14;
+    if (n === 15 || n === 16) {
+      const registros = n === 15 ? r.registros13 : r.registros14;
       registros.forEach((item, i) => {
         titulo2(`${n}.${i + 1} ${item.titulo || `Registro ${i + 1}`}`);
         if (item.descricao.trim()) texto(item.descricao);
         figura(item.foto, item.titulo || `Registro ${i+1}`);
       });
     }
-    if (n === 15) {
-      texto(textoDaSecao(r, "15"));
+    if (n === 17) {
+      texto(textoDaSecao(r, "17"));
       for (const item of r.documentos) {
         blocos.push(new Paragraph({ spacing:{before:180,after:100}, children:[new TextRun({text:item.titulo || "Documento de apoio",bold:true,color:"003B58"})] }));
         if (item.descricao.trim()) texto(item.descricao);
@@ -425,12 +471,12 @@ export async function exportarWord(r: Rascunho): Promise<void> {
         }
         figura(item.foto, item.titulo || "Documento de apoio");
       }
-      titulo2("15.1 Telas de configuração de manutenção");
-      texto(textoDaSecao(r,"15.1"));
+      titulo2("17.1 Telas de configuração de manutenção");
+      texto(textoDaSecao(r,"17.1"));
       r.telasManutencao.forEach((foto,i)=>figura(foto,`Tela de manutenção ${i+1}`));
     }
-    if (n === 16) {
-      texto(textoDaSecao(r,"16"));
+    if (n === 18) {
+      texto(textoDaSecao(r,"18"));
       if (r.anexos.length) {
         tabelaTresColunas(["Tipo do documento","Documento","Referência / código"],
           r.anexos.map(a=>[a.tipo || "Outro",a.titulo || "Sem título",a.referencia || "—"]));
@@ -442,11 +488,11 @@ export async function exportarWord(r: Rascunho): Promise<void> {
         });
       }
     }
-    if ([15,16].includes(n) && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
+    if ([17,18].includes(n) && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
       blocos.push(new Paragraph({children:[new TextRun({text:"Observações adicionais preservadas do rascunho anterior",bold:true})]}));
       texto(r.textos[String(n)]);
     }
-    if ([13, 14].includes(n) && !r.textos[String(n)]) {
+    if ([15, 16].includes(n) && !r.textos[String(n)]) {
       blocos.push(new Paragraph({ children: [new TextRun({ text: "[Seção em desenvolvimento: conferir integralmente o manual-base antes do uso técnico.]", color: "9B6B16", italics: true, size: 18 })], spacing: { after: 140 } }));
     }
   }

@@ -161,3 +161,10 @@ h3 { font-size:16px; color:var(--navy); margin:0; font-weight:700; }
 .matrix-table td:not(:first-child) { text-align:center; font-size:16px; font-weight:bold; }
 .matrix-table td:first-child { min-width:150px; font-size:12px; }
 @media (max-width:600px) { .fixed-image-grid { grid-template-columns:1fr; } }
+
+/* Ajuste após Etapa 6: interface de operação e telas de usuário. */
+.interface-aviso { color:#815b19 !important; background:#fff8e8; border-left:3px solid #deb96c; padding:6px 8px; }
+.interface-preview { display:flex; align-items:center; gap:20px; padding:16px; border:1px solid #dfe8ee; border-radius:8px; margin-top:12px; background:#f8fbfd; }
+.interface-preview img { max-height:190px; width:105px; object-fit:contain; flex-shrink:0; }
+.interface-preview p { white-space:pre-line; font-size:12px; color:#4c6572; line-height:1.6; }
+@media (max-width:600px) { .interface-preview { flex-direction:column; align-items:flex-start; } }
