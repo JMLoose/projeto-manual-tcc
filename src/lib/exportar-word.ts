@@ -1,4 +1,4 @@
-import { CAPITULOS, COMPONENTES_SEGURANCA, SINALIZADORAS, TEXTOS_BASE, textoDoCapitulo, textoDaSecao, type Imagem, type Rascunho } from "./modelo";
+import { CAPITULOS, COMPONENTES_SEGURANCA, SINALIZADORAS, TEXTOS_BASE, textoDoCapitulo, textoDaSecao, ORIENTACOES_OPERACAO, INTRO_MANUTENCAO, AVISO_MANUTENCAO, type Imagem, type Rascunho } from "./modelo";
 import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "./catalogo";
 import { CATALOGO_INTERFACE, GRUPOS_INTERFACE, TORRE_LUMINOSA, descricaoIhm, gruposInterfacePresentes, NUMERO_USUARIO } from "./interface-operacao";
 import { COLUNAS_RESPONSABILIDADES, RESPONSABILIDADES_PADRAO } from "./conteudo-original";
@@ -141,6 +141,30 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     ]}));
     blocos.push(new Paragraph({text:"",spacing:{after:140}}));
   };
+  /** Tabela de problemas: modelo de duas colunas, mesmo padrão de Normas. */
+  const tabelaProblemas = (linhas: Array<[string,string]>) => {
+    const celula = (valor:string, cabecalho=false) => new TableCell({
+      shading: cabecalho ? {fill:"E8F4F8"} : undefined,
+      children:[new Paragraph({children:[new TextRun({text:valor.trim()||"—",bold:cabecalho})]})],
+    });
+    blocos.push(new Table({width:{size:9300,type:WidthType.DXA},rows:[
+      new TableRow({children:[celula("Problema",true),celula("Causa",true)]}),
+      ...linhas.map(par=>new TableRow({children:[celula(par[0]),celula(par[1])]})),
+    ]}));
+    blocos.push(new Paragraph({text:"",spacing:{after:140}}));
+  };
+  const paginaPdfNoWord = (img:Imagem, pagina:number, total:number) => {
+    const w=Math.max(1,img.largura),h=Math.max(1,img.altura);
+    // A4 com margens, preservando a proporção da página original.
+    const escala=Math.min(510/w,715/h);
+    blocos.push(new Paragraph({pageBreakBefore:true,alignment:AlignmentType.CENTER,
+      spacing:{before:0,after:0},children:[new ImageRun({
+        data:bytesDaImagem(img),type:img.dados.startsWith("data:image/png")?"png":"jpg",
+        transformation:{width:Math.max(1,Math.round(w*escala)),height:Math.max(1,Math.round(h*escala))},
+        altText:{title:`Documento de manutenção - página ${pagina}/${total}`,description:"Página renderizada do PDF de manutenção",name:`PDF manutenção ${pagina}`},
+      })],
+    }));
+  };
   const tabelaResponsabilidades = () => {
     const cabecalho = ["Parte envolvida",...COLUNAS_RESPONSABILIDADES];
     const status = (v: string) => v === "habilitado" ? "✓" : v === "nao-habilitado" ? "✕" : "●";
@@ -202,10 +226,10 @@ export async function exportarWord(r: Rascunho): Promise<void> {
   for (let n = 1; n <= CAPITULOS.length; n++) {
     titulo1(`${n} ${CAPITULOS[n-1].toUpperCase()}`);
     // Para capítulos estruturados, não repita o texto introdutório parcial da Etapa 3.
-    const estruturado = [2, 3, 5, 6, 7, 11, 13, 14, 17, 18].includes(n);
+    const estruturado = [2, 3, 5, 6, 7, 11, 13, 14, 15, 16, 17, 18].includes(n);
     const conteudo = textoDoCapitulo(r, n);
     if (!estruturado && conteudo.trim()) texto(conteudo);
-    if (estruturado && ![2, 3, 5, 11].includes(n) && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
+    if (estruturado && ![2, 3, 5, 11, 15, 16].includes(n) && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
       blocos.push(new Paragraph({ children: [new TextRun({ text: "Observações adicionais (rascunho anterior)", bold: true })] }));
       texto(r.textos[String(n)]);
     }
@@ -449,13 +473,52 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       }
       subtopicos("12.6",r.subtopicosCiclo);
     }
-    if (n === 15 || n === 16) {
-      const registros = n === 15 ? r.registros13 : r.registros14;
-      registros.forEach((item, i) => {
-        titulo2(`${n}.${i + 1} ${item.titulo || `Registro ${i + 1}`}`);
-        if (item.descricao.trim()) texto(item.descricao);
-        figura(item.foto, item.titulo || `Registro ${i+1}`);
-      });
+    if (n === 15) {
+      titulo2("15.1 Problemas mais frequentes");
+      texto("Lista dos problemas mais frequentes que a máquina pode ter e suas causas:");
+      tabelaProblemas(r.problemasFrequentes.filter(p=>p.problema.trim()||p.causa.trim()).map(p=>[p.problema,p.causa]));
+      titulo2("15.2 Problemas mais perigosos");
+      texto("Lista dos problemas mais perigosos que a máquina pode ter e suas causas:");
+      tabelaProblemas(r.problemasPerigosos.filter(p=>p.problema.trim()||p.causa.trim()).map(p=>[p.problema,p.causa]));
+      titulo2("15.3 Atenção à operação e configuração");
+      texto(ORIENTACOES_OPERACAO);
+      if(r.textos["15"]?.trim()) {
+        titulo2("15.4 Observações preservadas de rascunho anterior");
+        texto(r.textos["15"]);
+      }
+      if(r.registros13.length) {
+        titulo2(`${r.textos["15"]?.trim()?"15.5":"15.4"} Informações preservadas de rascunho anterior`);
+        r.registros13.forEach(item=>{
+          if(item.titulo.trim()) texto(item.titulo);
+          if(item.descricao.trim()) texto(item.descricao);
+          figura(item.foto,item.titulo||"Registro anterior");
+        });
+      }
+    }
+    if (n === 16) {
+      texto(INTRO_MANUTENCAO);
+      blocos.push(new Table({width:{size:9300,type:WidthType.DXA},rows:[new TableRow({children:[
+        new TableCell({shading:{fill:"FFF3E5"},children:[new Paragraph({children:[new TextRun({text:"PERIGO!",bold:true,color:"A52323"})],spacing:{after:80}}),new Paragraph({text:AVISO_MANUTENCAO})]}),
+      ]})]}));
+      blocos.push(new Paragraph({text:"",spacing:{after:130}}));
+      if(["texto","ambos"].includes(r.manutencaoModo) && r.manutencaoDescricao.trim()) texto(r.manutencaoDescricao);
+      if(["pdf","ambos"].includes(r.manutencaoModo)) {
+        const pdf=r.manutencaoPdf;
+        if(pdf?.paginas?.length) pdf.paginas.forEach((img,i)=>paginaPdfNoWord(img,i+1,pdf.paginas.length));
+        else texto("[Arquivo PDF de manutenção não anexado.]");
+      }
+      if(r.textos["16"]?.trim() && r.textos["16"]!==TEXTOS_BASE["16"]) {
+        titulo2("16.1 Observações preservadas de rascunho anterior");
+        texto(r.textos["16"]);
+      }
+      if(r.registros14.length) {
+        titulo2(`${r.textos["16"]?.trim() && r.textos["16"]!==TEXTOS_BASE["16"]?"16.2":"16.1"} Registros de manutenção preservados de rascunho anterior`);
+        r.registros14.forEach((item)=>{
+          if(item.titulo.trim()) texto(item.titulo);
+          if(item.descricao.trim()) texto(item.descricao);
+          figura(item.foto,item.titulo||"Registro de manutenção anterior");
+        });
+      }
     }
     if (n === 17) {
       texto(textoDaSecao(r, "17"));
@@ -491,9 +554,6 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     if ([17,18].includes(n) && r.textos[String(n)]?.trim() && r.textos[String(n)] !== TEXTOS_BASE[String(n)]) {
       blocos.push(new Paragraph({children:[new TextRun({text:"Observações adicionais preservadas do rascunho anterior",bold:true})]}));
       texto(r.textos[String(n)]);
-    }
-    if ([15, 16].includes(n) && !r.textos[String(n)]) {
-      blocos.push(new Paragraph({ children: [new TextRun({ text: "[Seção em desenvolvimento: conferir integralmente o manual-base antes do uso técnico.]", color: "9B6B16", italics: true, size: 18 })], spacing: { after: 140 } }));
     }
   }
 

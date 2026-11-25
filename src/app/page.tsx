@@ -6,7 +6,8 @@ import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "@/lib/catalogo";
 import {
   CAPITULOS, CAPITULOS_PADRAO, COMPONENTES_SEGURANCA, SINALIZADORAS,
   TEXTOS_BASE, novoAnexo, novoDocumentoApoio, novaEtapaCiclo, novoRegistro, novoRascunho, normalizarRascunho, textoDoCapitulo, textoDaSecao,
-  type Etapa, type EtapaCiclo, type DocumentoApoio, type Anexo, type Imagem, type Ponto, type Rascunho, type Registro, type ComponenteInterfacePersonalizado,
+  novoProblemaCausa, ORIENTACOES_OPERACAO, INTRO_MANUTENCAO, AVISO_MANUTENCAO,
+  type ProblemaCausa, type Etapa, type EtapaCiclo, type DocumentoApoio, type Anexo, type Imagem, type Ponto, type Rascunho, type Registro, type ComponenteInterfacePersonalizado,
 } from "@/lib/modelo";
 import { BORNES_PADRAO, ROTINA_LIMPEZA_PADRAO, SECOES_TECNICAS } from "@/lib/secoes-tecnicas";
 import { NORMAS_PADRAO, COLUNAS_RESPONSABILIDADES, RESPONSABILIDADES_PADRAO } from "@/lib/conteudo-original";
@@ -45,6 +46,78 @@ function TextoPadraoSecao({ numero, valor, alterar, restaurar }: {
       <button className="text-button" onClick={restaurar}>↺ Restaurar texto original desta seção</button></>
       : <div className="section-preview">{valor.split(/\n\s*\n/).filter(Boolean).map((par, i)=><p key={i}>{par}</p>)}</div>}
   </div>;
+}
+
+
+/** Duas tabelas independentes do capítulo 15; o layout acompanha Normas e Limpeza. */
+function TabelaProblemas({titulo, introducao, itens, mudar}: {
+  titulo: string; introducao: string; itens: ProblemaCausa[]; mudar: (x:ProblemaCausa[])=>void;
+}) {
+  const atualizar = (id:string, parcial:Partial<ProblemaCausa>) => mudar(itens.map(x=>x.id===id?{...x,...parcial}:x));
+  return <Caixa titulo={titulo} nota="Tabela editável">
+    <p className="helper">{introducao}</p>
+    <div className="tech-table-scroll"><table className="tech-table"><thead><tr><th>Problema</th><th>Causa</th><th></th></tr></thead><tbody>
+      {itens.map((item,i)=><tr key={item.id}>
+        <td><input aria-label={`Problema ${i+1}`} value={item.problema} onChange={e=>atualizar(item.id,{problema:e.target.value})}/></td>
+        <td><input aria-label={`Causa do problema ${i+1}`} value={item.causa} onChange={e=>atualizar(item.id,{causa:e.target.value})}/></td>
+        <td><button className="btn btn-danger btn-small" onClick={()=>mudar(itens.filter(x=>x.id!==item.id))}>Excluir</button></td>
+      </tr>)}
+    </tbody></table></div>
+    {!itens.length && <p className="small-muted">Nenhum problema cadastrado. Use o botão abaixo para adicionar linhas.</p>}
+    <button className="btn btn-secondary btn-small" onClick={()=>mudar([...itens,novoProblemaCausa()])}>＋ Adicionar linha</button>
+  </Caixa>;
+}
+
+function EditorManutencao({rascunho, mudar}: {rascunho:Rascunho; mudar:(x:Partial<Rascunho>)=>void}) {
+  const [processando,setProcessando]=useState(false);
+  const [erro,setErro]=useState("");
+  const [progresso,setProgresso]=useState("");
+  const inputRef=useRef<HTMLInputElement>(null);
+  const aceitaTexto = rascunho.manutencaoModo === "texto" || rascunho.manutencaoModo === "ambos";
+  const aceitaPdf = rascunho.manutencaoModo === "pdf" || rascunho.manutencaoModo === "ambos";
+  return <>
+    <Caixa titulo="16. Manutenção — orientações fixas" nota="Conteúdo padronizado">
+      <div className="section-preview"><p>{INTRO_MANUTENCAO}</p></div>
+      <div className="danger-warning"><strong>PERIGO!</strong><p>{AVISO_MANUTENCAO}</p></div>
+      <p className="field-help">Este texto e o aviso de perigo sempre serão inseridos no Word, sem precisar preenchê-los.</p>
+    </Caixa>
+    <Caixa titulo="Conteúdo de manutenção" nota="Texto, PDF ou ambos">
+      <p className="helper">Escolha como fornecer as orientações. As páginas do PDF serão convertidas em imagens e colocadas no capítulo 16, mantendo o visual do arquivo original.</p>
+      <label className="field"><span className="field-label">Formato do conteúdo</span>
+        <select value={rascunho.manutencaoModo} onChange={e=>mudar({manutencaoModo:e.target.value as Rascunho["manutencaoModo"]})}>
+          <option value="texto">Somente descrição</option>
+          <option value="pdf">Somente PDF</option>
+          <option value="ambos">Descrição e PDF</option>
+        </select>
+      </label>
+      {aceitaTexto && <Texto descricao="Descrição da manutenção" valor={rascunho.manutencaoDescricao} alterar={manutencaoDescricao=>mudar({manutencaoDescricao})}/>}
+      {aceitaPdf && <div className="pdf-section">
+        <input ref={inputRef} className="hidden-input" type="file" accept=".pdf,application/pdf" disabled={processando}
+          onChange={async e=>{
+            const arquivo=e.target.files?.[0]; e.target.value=""; if(!arquivo)return;
+            setErro("");setProcessando(true);setProgresso("Lendo o PDF...");
+            try {
+              const { pdfParaImagens }=await import("@/lib/pdf-para-imagens");
+              const resultado=await pdfParaImagens(arquivo,(atual,total)=>setProgresso(`Convertendo página ${atual} de ${total}...`));
+              mudar({manutencaoPdf:resultado});setProgresso(`${resultado.paginas.length} páginas prontas para o Word.`);
+            } catch(error) {setErro(error instanceof Error?error.message:"Não foi possível processar o arquivo PDF.");}
+            finally {setProcessando(false);}
+          }}/>
+        <button className="btn btn-secondary" disabled={processando} onClick={()=>inputRef.current?.click()}>
+          {processando ? "Processando PDF..." : rascunho.manutencaoPdf ? "↺ Substituir arquivo PDF" : "＋ Selecionar arquivo PDF"}
+        </button>
+        {rascunho.manutencaoPdf && <div className="file-preview">
+          <strong>{rascunho.manutencaoPdf.nome}</strong> — {rascunho.manutencaoPdf.paginas.length} página(s)
+          <div className="pdf-thumbnails">{rascunho.manutencaoPdf.paginas.map((img,i)=><img src={img.dados} alt={`Prévia da página ${i+1} do PDF`} key={img.id}/>)}</div>
+          <button className="btn btn-danger btn-small" onClick={()=>{mudar({manutencaoPdf:null});setProgresso("");}}>Remover PDF</button>
+        </div>}
+        {progresso && <p className="field-help" role="status">{progresso}</p>}
+        {erro && <p className="pdf-error" role="alert">{erro}</p>}
+        <p className="field-help">O PDF é convertido localmente. Até 30 páginas e 20 MB. Cada página será uma imagem no Word e não poderá ser editada internamente. Verifique o resultado final.</p>
+      </div>}
+      <p className="field-help">A escolha de outro formato não apaga o texto ou o PDF já carregado; apenas define o que será incluído no Word.</p>
+    </Caixa>
+  </>;
 }
 
 function EditorRegistros({ titulo, itens, mudar, dica }: {
@@ -331,7 +404,7 @@ export default function Home() {
     try {
       if (arquivo.size > 35 * 1024 * 1024) throw new Error("Rascunho acima do limite de 35 MB.");
       const lido = normalizarRascunho(JSON.parse(await arquivo.text()));
-      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (compatível com as Etapas 1 a 6 e esta versão).");
+      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (compatível com as Etapas 1 a 6 e os ajustes posteriores).");
     } catch(err) { setMensagem(err instanceof Error ? err.message : "Erro ao importar rascunho."); }
     event.target.value = "";
   };
@@ -391,7 +464,7 @@ export default function Home() {
       </>}
 
       {pagina>0 && <>
-        {![5,6,7,11,13,14,17,18].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
+        {![5,6,7,11,13,14,15,16,17,18].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
           <div className="row-spread"><p className="helper">O texto original foi carregado do manual comentado. Nesta etapa incluímos trechos-base; a migração integral de todas as caixas, tabelas e figuras será feita progressivamente.</p><button className="btn btn-secondary btn-small" onClick={()=>setMostraEditor(!mostraEditor)}>{mostraEditor?"Fechar editor":"Editar texto"}</button></div>
           {mostraEditor ? <>
             <Texto descricao="Texto para este capítulo" valor={textoDoCapitulo(rascunho,pagina)} alterar={v=>definirTexto(pagina,v)} />
@@ -608,8 +681,25 @@ export default function Home() {
           <EditorSubtopicos titulo="12.6 Informações complementares do ciclo" prefixo="12.6" dica="Subtópicos opcionais, por exemplo pausa e retomada do ciclo." itens={rascunho.subtopicosCiclo} mudar={subtopicosCiclo=>alterar({subtopicosCiclo})}/>
         </>}
 
-        {pagina===15 && <EditorRegistros titulo="Problemas conhecidos" dica="Campos provisórios: título, descrição e fotografia." itens={rascunho.registros13} mudar={registros13=>alterar({registros13})}/>}
-        {pagina===16 && <EditorRegistros titulo="Manutenção" dica="Campos provisórios: os planos de manutenção serão estruturados com mais detalhes depois." itens={rascunho.registros14} mudar={registros14=>alterar({registros14})}/>}
+        {pagina===15 && <>
+          <TabelaProblemas titulo="15.1 Problemas mais frequentes"
+            introducao="Lista dos problemas mais frequentes que a máquina pode ter e suas causas:"
+            itens={rascunho.problemasFrequentes} mudar={problemasFrequentes=>alterar({problemasFrequentes})}/>
+          <TabelaProblemas titulo="15.2 Problemas mais perigosos"
+            introducao="Lista dos problemas mais perigosos que a máquina pode ter e suas causas:"
+            itens={rascunho.problemasPerigosos} mudar={problemasPerigosos=>alterar({problemasPerigosos})}/>
+          <Caixa titulo="15.3 Atenção à operação e configuração" nota="Texto padrão">
+            <div className="section-preview">{ORIENTACOES_OPERACAO.split("\n").map((l,i)=><p key={i}>{l}</p>)}</div>
+            <p className="field-help">As orientações do modelo são incluídas automaticamente, sem necessidade de cadastro.</p>
+          </Caixa>
+          {rascunho.textos["15"]?.trim() && <Caixa titulo="Texto adicional de rascunho anterior" nota="Legado"><Texto valor={rascunho.textos["15"]} alterar={v=>definirTexto(15,v)}/><p className="field-help">Texto preservado para evitar perda de dados anteriores. Confira antes de gerar o Word.</p></Caixa>}
+          {rascunho.registros13.length>0 && <EditorRegistros titulo="Registros do formulário antigo" dica="Dados anteriores preservados. Revise e transfira informações para as tabelas acima; os registros continuam incluídos ao final deste capítulo enquanto existirem." itens={rascunho.registros13} mudar={registros13=>alterar({registros13})}/>}
+        </>}
+        {pagina===16 && <>
+          <EditorManutencao rascunho={rascunho} mudar={alterar}/>
+          {rascunho.textos["16"]?.trim() && rascunho.textos["16"]!==TEXTOS_BASE["16"] && <Caixa titulo="Texto adicional de rascunho anterior" nota="Legado"><Texto valor={rascunho.textos["16"]} alterar={v=>definirTexto(16,v)}/></Caixa>}
+          {rascunho.registros14.length>0 && <EditorRegistros titulo="Registros antigos de manutenção" dica="Esses dados foram preservados de rascunhos anteriores. Serão mantidos como conteúdo complementar no Word enquanto existirem." itens={rascunho.registros14} mudar={registros14=>alterar({registros14})}/>}
+        </>}
         {pagina===17 && <>
           <EditorDocumentos itens={rascunho.documentos} mudar={documentos=>alterar({documentos})}/>
           <Caixa titulo="17.1 Telas de configuração de manutenção" nota="Fotos opcionais">

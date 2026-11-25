@@ -168,3 +168,11 @@ h3 { font-size:16px; color:var(--navy); margin:0; font-weight:700; }
 .interface-preview img { max-height:190px; width:105px; object-fit:contain; flex-shrink:0; }
 .interface-preview p { white-space:pre-line; font-size:12px; color:#4c6572; line-height:1.6; }
 @media (max-width:600px) { .interface-preview { flex-direction:column; align-items:flex-start; } }
+
+/* Ajuste 2 — problemas e manutenção. */
+.danger-warning {margin:13px 0;padding:14px 16px;border:1px solid #e3b6b6;border-left:4px solid #a62d2d;border-radius:6px;background:#fff8f7;color:#702020;font-size:12px;line-height:1.6;}
+.danger-warning p {margin:5px 0 0;}
+.pdf-section {padding:15px;margin-top:14px;border:1px solid #d7e6ed;border-radius:9px;background:#fbfdff;}
+.pdf-thumbnails {display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;}
+.pdf-thumbnails img {height:130px;width:auto;max-width:100px;object-fit:contain;border:1px solid #d5dfe5;background:white;}
+.pdf-error {color:#a52323;font-size:12px;margin-top:10px;}

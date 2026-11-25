@@ -69,6 +69,15 @@ export type ComponenteInterfacePersonalizado = Registro & { grupo: GrupoInterfac
 export type Norma = { id: string; codigo: string; descricao: string };
 export type Borne = { id: string; numero: string; cor: string; designacao: string };
 export type RotinaLimpeza = { id: string; momento: string; atividade: string; periodicidade: string };
+/** A tabela do capítulo 15 preserva somente as duas colunas do modelo 122264. */
+export type ProblemaCausa = { id: string; problema: string; causa: string };
+/** O PDF de manutenção é armazenado como páginas rasterizadas para preservar sua aparência no DOCX. */
+export type PdfManutencao = { nome: string; paginas: Imagem[] };
+export type ModoManutencao = "texto" | "pdf" | "ambos";
+export const INTRO_MANUTENCAO = "Este capítulo tem a finalidade de promover um suporte básico nas intervenções de manutenção.";
+export const AVISO_MANUTENCAO = "A manutenção da máquina somente deverá ser executada por profissionais treinados e autorizados. A máquina aqui apresentada possui energias em potencial para causar lesões graves e fatais, como energia elétrica, energia de pressão pneumática, energia de pressão hidráulica, energia potencial gravitacional e energia cinética.";
+export const ORIENTACOES_OPERACAO = "- Nunca deixe parafusos, ferramentas ou materiais sobre a máquina que possam cair dentro da máquina e causar danos.\n- Os operadores devem ser constantemente treinados para não confirmar dados do processo ou executar operações sem uma verificação real. A verificação real é importante e não leva muito tempo.\n- Todo problema com lubrificação deve ser tratado como prioridade máxima.";
+export function novoProblemaCausa(): ProblemaCausa { return {id: crypto.randomUUID(), problema:"", causa:""}; }
 
 /** Subtópico variável dos modos de operação e do ciclo automático. */
 export type SubtopicoOperacao = Registro;
@@ -80,7 +89,7 @@ export type DocumentoApoio = Registro & { url: string; gerarQr: boolean };
 export type Anexo = Registro & { tipo: string; referencia: string };
 
 export type Rascunho = {
-  versao: 7;
+  versao: 8;
   identificacao: {
     nome: string; codigo: string; fabricante: string; modelo: string;
     serie: string; patrimonio: string; revisao: string; data: string; idioma: string;
@@ -107,6 +116,11 @@ export type Rascunho = {
   etapasOperacao: Etapa[];
   registros13: Registro[];
   registros14: Registro[];
+  problemasFrequentes: ProblemaCausa[];
+  problemasPerigosos: ProblemaCausa[];
+  manutencaoModo: ModoManutencao;
+  manutencaoDescricao: string;
+  manutencaoPdf: PdfManutencao | null;
   documentos: DocumentoApoio[];
   anexos: Anexo[];
   subtopicosModoManual: SubtopicoOperacao[];
@@ -126,13 +140,14 @@ export type Rascunho = {
 
 export function novoRascunho(): Rascunho {
   return {
-    versao: 7,
+    versao: 8,
     identificacao: { nome: "", codigo: "", fabricante: "", modelo: "", serie: "", patrimonio: "", revisao: "R00", data: new Date().toISOString().slice(0, 10), idioma: "Português" },
     dadosTecnicos: novosDadosTecnicos(), fotoPlaqueta: null, fotoPlaquetaEletrica: null, fotoPlaquetaSeguranca: null, fotosEmergencia: [],
     fotoCapa: null, adesivos: [], fotoIntervencao: null, componentes: [],
     interfaceOperacaoSelecionados: [], componentesInterfacePersonalizados: [],
     possuiTorreLuminosa: false, possuiIhm: false, fotoIhm: null, telasUsuario: [], textos: {},
-    imagemGeral: null, utilizacaoMaquina: "", pontos: [], etapasOperacao: [], registros13: [], registros14: [], documentos: [], anexos: [],
+    imagemGeral: null, utilizacaoMaquina: "", pontos: [], etapasOperacao: [], registros13: [], registros14: [], problemasFrequentes: [], problemasPerigosos: [],
+    manutencaoModo: "texto", manutencaoDescricao: "", manutencaoPdf: null, documentos: [], anexos: [],
     subtopicosModoManual: [], subtopicosModoAutomatico: [], subtopicosCiclo: [], etapasCiclo: [],
     fotoResetAlarmes: null, telasManutencao: [],
     textosSecoes: {}, bornesAlimentacao: BORNES_PADRAO.map(x=>({...x})),
@@ -184,14 +199,14 @@ function migrarChavesTexto(registro: Record<string, string>): Record<string, str
 export function normalizarRascunho(valor: unknown): Rascunho {
   if (!valor || typeof valor !== "object") throw new Error("Arquivo JSON inválido.");
   const bruto = valor as Partial<Rascunho> & { versao?: number };
-  if (![1, 2, 3, 4, 5, 6, 7].includes(bruto.versao ?? -1) || !bruto.identificacao ||
+  if (![1, 2, 3, 4, 5, 6, 7, 8].includes(bruto.versao ?? -1) || !bruto.identificacao ||
       !Array.isArray(bruto.componentes) || !Array.isArray(bruto.pontos) ||
       !bruto.textos || typeof bruto.textos !== "object") {
     throw new Error("Rascunho inválido ou incompatível com esta versão.");
   }
   return {
-    ...novoRascunho(), ...bruto, versao: 7,
-    textos: bruto.versao === 7 ? { ...bruto.textos } : migrarChavesTexto(bruto.textos),
+    ...novoRascunho(), ...bruto, versao: 8,
+    textos: bruto.versao >= 7 ? { ...bruto.textos } : migrarChavesTexto(bruto.textos),
     interfaceOperacaoSelecionados: Array.isArray(bruto.interfaceOperacaoSelecionados) ? bruto.interfaceOperacaoSelecionados : [],
     componentesInterfacePersonalizados: Array.isArray(bruto.componentesInterfacePersonalizados) ?
       bruto.componentesInterfacePersonalizados.filter(c=>["botoes","seletoras","sinalizadoras"].includes(c.grupo)) : [],
@@ -199,6 +214,17 @@ export function normalizarRascunho(valor: unknown): Rascunho {
     possuiIhm: bruto.possuiIhm === true,
     fotoIhm: bruto.fotoIhm ?? null,
     telasUsuario: Array.isArray(bruto.telasUsuario) ? bruto.telasUsuario : [],
+    problemasFrequentes: Array.isArray(bruto.problemasFrequentes) ? bruto.problemasFrequentes.map((x,i)=>({
+      id: x.id || `freq-${i}`, problema: String(x.problema ?? ""), causa: String(x.causa ?? ""),
+    })) : [],
+    problemasPerigosos: Array.isArray(bruto.problemasPerigosos) ? bruto.problemasPerigosos.map((x,i)=>({
+      id: x.id || `perig-${i}`, problema: String(x.problema ?? ""), causa: String(x.causa ?? ""),
+    })) : [],
+    manutencaoModo: ["texto", "pdf", "ambos"].includes(bruto.manutencaoModo ?? "")
+      ? bruto.manutencaoModo! : "texto",
+    manutencaoDescricao: typeof bruto.manutencaoDescricao === "string" ? bruto.manutencaoDescricao : "",
+    manutencaoPdf: bruto.manutencaoPdf && Array.isArray(bruto.manutencaoPdf.paginas)
+      ? { nome: String(bruto.manutencaoPdf.nome || "Documento.pdf"), paginas: bruto.manutencaoPdf.paginas } : null,
     fotoFluxogramaSeguranca: bruto.fotoFluxogramaSeguranca ?? null,
     normas: Array.isArray(bruto.normas) ? bruto.normas.map((n,i)=>({id:n.id ?? `norma-${i+1}`,codigo:n.codigo ?? "",descricao:n.descricao ?? ""})) : NORMAS_PADRAO.map(n=>({...n})),
     documentos: Array.isArray(bruto.documentos) ? bruto.documentos.map(d=>({ ...d, url: d.url ?? "", gerarQr: d.gerarQr ?? true })) : [],
@@ -217,7 +243,7 @@ export function normalizarRascunho(valor: unknown): Rascunho {
     fotoPlaquetaEletrica: bruto.fotoPlaquetaEletrica ?? null,
     fotoPlaquetaSeguranca: bruto.fotoPlaquetaSeguranca ?? null,
     textosSecoes: bruto.textosSecoes && typeof bruto.textosSecoes === "object" ?
-      (bruto.versao === 7 ? bruto.textosSecoes : migrarChavesTexto(bruto.textosSecoes)) : {},
+      (bruto.versao >= 7 ? bruto.textosSecoes : migrarChavesTexto(bruto.textosSecoes)) : {},
     bornesAlimentacao: Array.isArray(bruto.bornesAlimentacao) ? bruto.bornesAlimentacao : BORNES_PADRAO.map(x=>({...x})),
     rotinaLimpeza: Array.isArray(bruto.rotinaLimpeza) ? bruto.rotinaLimpeza : ROTINA_LIMPEZA_PADRAO.map(x=>({...x})),
     fotoChaveLigada: bruto.fotoChaveLigada ?? null,
