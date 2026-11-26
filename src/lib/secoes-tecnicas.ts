@@ -27,15 +27,15 @@ export const SECOES_TECNICAS: Record<string, { titulo: string; texto: string }> 
     titulo: "Ciclo automático",
     texto: "O ciclo automático realiza operações sequenciais de acordo com as condições e os parâmetros estabelecidos para a máquina. Registre abaixo a ordem real das operações, a descrição do ciclo e eventuais procedimentos específicos de pausa ou retomada."
   },
-  "17": {
+  "16.3": {
     titulo: "Documentos de apoio",
     texto: "Esta seção apresenta referências de manuais e documentos de apoio relacionados aos componentes da máquina.\n\nNOTA! Os acessos por QR Code foram gerados na criação deste manual. Caso o responsável pelo conteúdo altere o endereço, o QR Code poderá deixar de funcionar."
   },
-  "17.1": {
+  "16.3.2": {
     titulo: "Telas de configuração de manutenção",
     texto: "Nessas telas se encontram os parâmetros de manutenção da máquina.\n\nATENÇÃO! O acesso às telas de manutenção pode ser protegido por senha. Os parâmetros devem ser alterados apenas por pessoal autorizado e capacitado."
   },
-  "18": {
+  "17": {
     titulo: "Lista de anexos",
     texto: "Abaixo está a relação dos documentos encaminhados junto com a máquina. Esses documentos são complementares e auxiliam a compreensão de seu funcionamento, operação, manutenção e segurança."
   },

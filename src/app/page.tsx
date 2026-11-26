@@ -6,8 +6,8 @@ import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "@/lib/catalogo";
 import {
   CAPITULOS, CAPITULOS_PADRAO, COMPONENTES_SEGURANCA, SINALIZADORAS,
   TEXTOS_BASE, novoAnexo, novoDocumentoApoio, novaEtapaCiclo, novoRegistro, novoRascunho, normalizarRascunho, textoDoCapitulo, textoDaSecao,
-  novoProblemaCausa, ORIENTACOES_OPERACAO, INTRO_MANUTENCAO, AVISO_MANUTENCAO,
-  type ProblemaCausa, type Etapa, type EtapaCiclo, type DocumentoApoio, type Anexo, type Imagem, type Ponto, type Rascunho, type Registro, type ComponenteInterfacePersonalizado,
+  novoProblemaCausa, ORIENTACOES_OPERACAO, INTRO_MANUTENCAO, AVISO_MANUTENCAO, FABRICANTE_WEG_PADRAO, novosDadosOutroFabricante,
+  type DadosFabricante, type ProblemaCausa, type Etapa, type EtapaCiclo, type DocumentoApoio, type Anexo, type Imagem, type Ponto, type Rascunho, type Registro, type ComponenteInterfacePersonalizado,
 } from "@/lib/modelo";
 import { BORNES_PADRAO, ROTINA_LIMPEZA_PADRAO, SECOES_TECNICAS } from "@/lib/secoes-tecnicas";
 import { NORMAS_PADRAO, COLUNAS_RESPONSABILIDADES, RESPONSABILIDADES_PADRAO } from "@/lib/conteudo-original";
@@ -21,6 +21,39 @@ function Campo({ titulo, valor, mudar, dica, largo = false }: {
     <input value={valor} onChange={e => mudar(e.target.value)} placeholder={`Informe ${titulo.toLowerCase()}`} />
     {dica && <span className="field-help">{dica}</span>}
   </label>;
+}
+
+const CAMPOS_FABRICANTE: Array<{chave:keyof DadosFabricante;titulo:string}> = [
+  {chave:"nome",titulo:"Nome do fabricante"},{chave:"endereco",titulo:"Endereço"},
+  {chave:"bairro",titulo:"Bairro"},{chave:"cidade",titulo:"Cidade"},
+  {chave:"estado",titulo:"Estado"},{chave:"pais",titulo:"País"},
+  {chave:"cep",titulo:"CEP"},{chave:"cnpj",titulo:"CNPJ"},
+  {chave:"inscricaoEstadual",titulo:"Inscrição Estadual (IE)"},
+  {chave:"registroCrea",titulo:"Registro CREA"},{chave:"telefone",titulo:"Telefone"},
+  {chave:"site",titulo:"Site"},
+];
+
+function CamposFabricante({dados,mudar}: {dados:DadosFabricante;mudar:(v:DadosFabricante)=>void}) {
+  return <div className="form-grid">{CAMPOS_FABRICANTE.map(({chave,titulo})=><Campo key={chave} titulo={titulo} valor={dados[chave]} mudar={valor=>mudar({...dados,[chave]:valor})}/>)}</div>;
+}
+
+function EditorFabricantes({rascunho,mudar}: {rascunho:Rascunho;mudar:(x:Partial<Rascunho>)=>void}) {
+  return <>
+    <Caixa titulo="2.3 Fabricante WEG" nota="Obrigatório • editável">
+      <p className="helper">Os dados da WEG são sempre incluídos no Word. Estão pré-preenchidos com o modelo 122264 e podem ser alterados para cada manual.</p>
+      <CamposFabricante dados={rascunho.dadosFabricanteWeg} mudar={dadosFabricanteWeg=>mudar({dadosFabricanteWeg})}/>
+      <button className="btn btn-secondary btn-small" onClick={()=>mudar({dadosFabricanteWeg:{...FABRICANTE_WEG_PADRAO}})}>↺ Restaurar dados padrão da WEG</button>
+    </Caixa>
+    <Caixa titulo="Outro fabricante" nota="Opcional">
+      <label className="check-option"><input type="checkbox" checked={rascunho.incluirOutroFabricante} onChange={e=>mudar({incluirOutroFabricante:e.target.checked})}/>
+        <span><strong>Adicionar outro fabricante</strong><small>O outro fabricante aparecerá no Word junto com a WEG, nunca no lugar dela.</small></span>
+      </label>
+      {rascunho.incluirOutroFabricante && <>
+        <CamposFabricante dados={rascunho.dadosOutroFabricante} mudar={dadosOutroFabricante=>mudar({dadosOutroFabricante})}/>
+        <button className="btn btn-secondary btn-small" onClick={()=>mudar({dadosOutroFabricante:novosDadosOutroFabricante()})}>↺ Limpar campos do outro fabricante</button>
+      </>}
+    </Caixa>
+  </>;
 }
 
 function Caixa({ titulo, children, nota }: { titulo: string; children: ReactNode; nota?: string }) {
@@ -81,8 +114,8 @@ function EditorManutencao({rascunho, mudar}: {rascunho:Rascunho; mudar:(x:Partia
       <div className="danger-warning"><strong>PERIGO!</strong><p>{AVISO_MANUTENCAO}</p></div>
       <p className="field-help">Este texto e o aviso de perigo sempre serão inseridos no Word, sem precisar preenchê-los.</p>
     </Caixa>
-    <Caixa titulo="Conteúdo de manutenção" nota="Texto, PDF ou ambos">
-      <p className="helper">Escolha como fornecer as orientações. As páginas do PDF serão convertidas em imagens e colocadas no capítulo 16, mantendo o visual do arquivo original.</p>
+    <Caixa titulo="16.1 Manutenção periódica" nota="Texto, PDF ou ambos">
+      <p className="helper">Escolha como fornecer as orientações de manutenção periódica (16.1). As páginas do PDF serão convertidas em imagens, preservando a aparência original no Word.</p>
       <label className="field"><span className="field-label">Formato do conteúdo</span>
         <select value={rascunho.manutencaoModo} onChange={e=>mudar({manutencaoModo:e.target.value as Rascunho["manutencaoModo"]})}>
           <option value="texto">Somente descrição</option>
@@ -113,7 +146,7 @@ function EditorManutencao({rascunho, mudar}: {rascunho:Rascunho; mudar:(x:Partia
         </div>}
         {progresso && <p className="field-help" role="status">{progresso}</p>}
         {erro && <p className="pdf-error" role="alert">{erro}</p>}
-        <p className="field-help">O PDF é convertido localmente. Até 30 páginas e 20 MB. Cada página será uma imagem no Word e não poderá ser editada internamente. Verifique o resultado final.</p>
+        <p className="field-help">O PDF é convertido localmente. Até 200 páginas e 20 MB. Cada página ocupa uma folha A4 do Word, com orientação automática e conteúdo não editável internamente. Verifique o resultado final.</p>
       </div>}
       <p className="field-help">A escolha de outro formato não apaga o texto ou o PDF já carregado; apenas define o que será incluído no Word.</p>
     </Caixa>
@@ -203,24 +236,63 @@ function EditorDocumentos({ itens, mudar }: { itens: DocumentoApoio[]; mudar: (v
 
 function EditorAnexos({ itens, mudar }: { itens: Anexo[]; mudar: (v:Anexo[])=>void }) {
   const atualizar=(id:string,patch:Partial<Anexo>)=>mudar(itens.map(x=>x.id===id?{...x,...patch}:x));
-  return <Caixa titulo="Relação de documentos anexos" nota="Lista estruturada">
-    <p className="helper">Adicione os documentos que acompanham a máquina. Nesta etapa, geramos uma relação no Word; ainda não inserimos arquivos PDF ou CAD no DOCX.</p>
-    {itens.map((item,i)=><div key={item.id} className="repeat">
-      <div className="repeat-top"><strong>Anexo {i+1}</strong><div className="repeat-controls">
-        <button className="btn btn-secondary btn-small" disabled={i===0} onClick={()=>mudar(moverItem(itens,i,-1))}>↑</button>
-        <button className="btn btn-secondary btn-small" disabled={i===itens.length-1} onClick={()=>mudar(moverItem(itens,i,1))}>↓</button>
-        <button className="btn btn-danger btn-small" onClick={()=>mudar(itens.filter(x=>x.id!==item.id))}>Excluir</button>
-      </div></div>
-      <label className="field"><span className="field-label">Tipo do documento</span><select value={item.tipo} onChange={e=>atualizar(item.id,{tipo:e.target.value})}>
-        {["Esquema elétrico","Esquema pneumático","Esquema hidráulico","ART","Manual do fabricante","Laudo","Outro"].map(x=><option key={x}>{x}</option>)}
-      </select></label>
-      <Campo titulo="Título / identificação" valor={item.titulo} mudar={titulo=>atualizar(item.id,{titulo})}/>
-      <Campo titulo="Código, revisão ou localização (opcional)" valor={item.referencia} mudar={referencia=>atualizar(item.id,{referencia})}/>
-      <Texto descricao="Observações (opcional)" valor={item.descricao} alterar={descricao=>atualizar(item.id,{descricao})}/>
-      {item.foto && <CampoImagem titulo="Imagem legada do rascunho anterior" valor={item.foto} alterar={foto=>atualizar(item.id,{foto})}/>}
-    </div>)}
+  return <Caixa titulo="17. Lista de anexos" nota="Relação + PDF em ordem">
+    <p className="helper">Cadastre o tipo, o nome e o número/código do documento. A relação será impressa primeiro; depois, as páginas dos PDFs serão adicionadas na mesma ordem da lista. Os PDFs serão inseridos como imagens, preservando o visual original.</p>
+    {itens.map((item,i)=><ItemAnexo key={item.id} item={item} indice={i} total={itens.length}
+      atualizar={patch=>atualizar(item.id,patch)} excluir={()=>mudar(itens.filter(x=>x.id!==item.id))}
+      subir={()=>mudar(moverItem(itens,i,-1))} descer={()=>mudar(moverItem(itens,i,1))}/>)}
     <button className="btn btn-secondary" onClick={()=>mudar([...itens,novoAnexo()])}>＋ Adicionar anexo</button>
+    {!!itens.length&&<div className="section-preview"><strong>Prévia da relação no Word</strong>
+      {itens.map((item,i)=><p key={item.id}>- {item.titulo.trim()||item.tipo||`Documento ${i+1}`}: {item.referencia.trim()||"Código não informado"} {item.pdf?.paginas.length?`(${item.pdf.paginas.length} página(s) anexada(s))`:"(sem PDF)"}</p>)}
+    </div>}
   </Caixa>;
+}
+
+function ItemAnexo({item,indice,total,atualizar,excluir,subir,descer}: {
+  item:Anexo;indice:number;total:number;atualizar:(x:Partial<Anexo>)=>void;
+  excluir:()=>void;subir:()=>void;descer:()=>void;
+}) {
+  const [processando,setProcessando]=useState(false);
+  const [erro,setErro]=useState("");
+  const [progresso,setProgresso]=useState("");
+  const inputRef=useRef<HTMLInputElement>(null);
+  const tipos=["Esquema elétrico","Esquema pneumático","Esquema hidráulico","ART elétrica","ART mecânica","ART","Manual do fabricante","Laudo","Outro documento","Outro"];
+  return <div className="repeat">
+    <div className="repeat-top"><strong>Anexo {indice+1} — {item.titulo||item.tipo}</strong><div className="repeat-controls">
+      <button className="btn btn-secondary btn-small" disabled={indice===0} onClick={subir}>↑</button>
+      <button className="btn btn-secondary btn-small" disabled={indice===total-1} onClick={descer}>↓</button>
+      <button className="btn btn-danger btn-small" onClick={excluir}>Excluir</button>
+    </div></div>
+    <label className="field"><span className="field-label">Tipo do documento</span><select value={item.tipo} onChange={e=>{
+      const tipo=e.target.value; atualizar({tipo,titulo:(!item.titulo.trim()||item.titulo===item.tipo)?tipo:item.titulo});
+    }}>{tipos.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+    <Campo titulo="Nome do documento" valor={item.titulo} mudar={titulo=>atualizar({titulo})} dica="Ex.: Esquema elétrico da máquina, ART elétrica ou ART mecânica"/>
+    <Campo titulo="Número / código do documento" valor={item.referencia} mudar={referencia=>atualizar({referencia})} dica="Ex.: 10001517917 ou 10700021-1"/>
+    <Texto descricao="Observações (opcional)" valor={item.descricao} alterar={descricao=>atualizar({descricao})}/>
+    <div className="pdf-section"><strong className="field-label">Documento PDF</strong>
+      <input ref={inputRef} className="hidden-input" type="file" accept=".pdf,application/pdf" disabled={processando}
+        onChange={async e=>{
+          const arquivo=e.target.files?.[0];e.target.value="";if(!arquivo)return;
+          setErro("");setProcessando(true);setProgresso("Lendo arquivo PDF...");
+          try {
+            const {pdfParaImagens}=await import("@/lib/pdf-para-imagens");
+            const pdf=await pdfParaImagens(arquivo,(pagina,total)=>setProgresso(`Convertendo página ${pagina}/${total}...`));
+            atualizar({pdf});setProgresso(`${pdf.paginas.length} páginas incluídas.`);
+          } catch(error) {setErro(error instanceof Error?error.message:"Erro ao processar PDF.");}
+          finally {setProcessando(false);}
+        }}/>
+      <button className="btn btn-secondary btn-small" disabled={processando} onClick={()=>inputRef.current?.click()}>
+        {processando?"Processando PDF...":item.pdf?"↺ Substituir PDF":"＋ Adicionar PDF"}</button>
+      {item.pdf&&<div className="file-preview"><strong>{item.pdf.nome}</strong> — {item.pdf.paginas.length} página(s)
+        <div className="pdf-thumbnails">{item.pdf.paginas.map((img,i)=><img key={img.id} src={img.dados} alt={`Anexo ${indice+1} — página ${i+1}`}/>)}</div>
+        <button className="btn btn-danger btn-small" onClick={()=>{atualizar({pdf:null});setProgresso("");}}>Remover PDF</button>
+      </div>}
+      {progresso&&<p className="field-help" role="status">{progresso}</p>}
+      {erro&&<p className="pdf-error" role="alert">{erro}</p>}
+      <p className="field-help">Até 20 MB e 200 páginas por arquivo. Documentos longos podem deixar o JSON e o Word grandes e aumentar o tempo de processamento.</p>
+    </div>
+    {item.foto&&<CampoImagem titulo="Imagem antiga do rascunho (opcional)" valor={item.foto} alterar={foto=>atualizar({foto})}/>}
+  </div>;
 }
 
 /** Galeria dinâmica reutilizada para adesivos e botoeiras da própria máquina. */
@@ -353,7 +425,7 @@ function trocarPersonalizado(itens:ComponenteInterfacePersonalizado[], grupo:Gru
 function EditorTelasUsuario({ itens, mudar }: { itens:Registro[]; mudar:(v:Registro[])=>void }) {
   const atualizar=(id:string,patch:Partial<Registro>)=>mudar(itens.map(v=>v.id===id?{...v,...patch}:v));
   return <Caixa titulo={`${NUMERO_USUARIO}. Telas e funcionalidades da IHM`} nota="Subtópicos dinâmicos">
-    <p className="helper">Cada tela cadastrada cria um subtópico ${NUMERO_USUARIO}.1, ${NUMERO_USUARIO}.2 etc., com título, fotografia e descrição. Você pode alterar a ordem a qualquer momento.</p>
+    <p className="helper">Cada tela cadastrada gera um subtópico numerado com título, fotografia e descrição. Você pode alterar a ordem a qualquer momento.</p>
     {itens.map((item,i)=><div key={item.id} className="repeat">
       <div className="repeat-top"><strong>{NUMERO_USUARIO}.{i+1} {item.titulo||"Nova tela"}</strong><div className="repeat-controls">
         <button className="btn btn-secondary btn-small" disabled={i===0} onClick={()=>mudar(moverItem(itens,i,-1))}>↑</button>
@@ -371,7 +443,7 @@ function EditorTelasUsuario({ itens, mudar }: { itens:Registro[]; mudar:(v:Regis
 
 export default function Home() {
   const [rascunho, setRascunho] = useState<Rascunho>(() => novoRascunho());
-  const [pagina, setPagina] = useState(0); // 0 = cadastro; 1..18 = capítulos
+  const [pagina, setPagina] = useState(0); // 0 = cadastro; 1..17 = capítulos
   const [mostraEditor, setMostraEditor] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [mensagem, setMensagem] = useState("");
@@ -410,6 +482,9 @@ export default function Home() {
   };
   const gerarWord = async () => {
     if (!data.nome.trim()) { mudarPagina(0); setMensagem("Preencha o nome técnico da máquina antes de gerar o Word."); return; }
+    if (rascunho.incluirOutroFabricante && !rascunho.dadosOutroFabricante.nome.trim()) {
+      mudarPagina(2); setMensagem("Preencha o nome do fabricante adicional ou desmarque a opção Outro fabricante."); return;
+    }
     setGerando(true); setMensagem("");
     try {
       const { exportarWord } = await import("@/lib/exportar-word");
@@ -444,14 +519,14 @@ export default function Home() {
     <main className="main-content">
       <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">● Desenvolvimento local</div></header>
 
-      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Atualização após a Etapa 6.</strong> Foram incluídos os capítulos 9 (Interface de operação) e 11 (Usuário), passando a 18 capítulos. Os demais foram renumerados. Os rascunhos anteriores podem ser importados. A formatação definitiva do Word fica para a Etapa 7.</span></div>
+      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Atualização após a Etapa 6.</strong> Ajuste 3: Documentos de Apoio agora é o item 16.3, a Lista de Anexos é o capítulo 17 e o fabricante WEG permanece obrigatório. Os rascunhos antigos são migrados ao importar. Os rascunhos anteriores podem ser importados. A formatação definitiva do Word fica para a Etapa 7.</span></div>
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
           <div className="form-grid">
             <Campo titulo="Nome técnico da máquina" valor={data.nome} mudar={v=>alterarId("nome",v)} largo />
             <Campo titulo="Código (M00000)" valor={data.codigo} mudar={v=>alterarId("codigo",v)} />
-            <Campo titulo="Fabricante" valor={data.fabricante} mudar={v=>alterarId("fabricante",v)} />
+            <div className="field"><span className="field-label">Fabricantes</span><div className="section-preview"><p>WEG (obrigatório){rascunho.incluirOutroFabricante ? ` + ${rascunho.dadosOutroFabricante.nome||"outro fabricante"}` : ""}</p></div><span className="field-help">Edite os dados na seção 2.3.</span></div>
             <Campo titulo="Modelo" valor={data.modelo} mudar={v=>alterarId("modelo",v)} />
             <Campo titulo="Número de série" valor={data.serie} mudar={v=>alterarId("serie",v)} />
             <Campo titulo="Patrimônio" valor={data.patrimonio} mudar={v=>alterarId("patrimonio",v)} />
@@ -464,7 +539,7 @@ export default function Home() {
       </>}
 
       {pagina>0 && <>
-        {![5,6,7,11,13,14,15,16,17,18].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
+        {![5,6,7,11,13,14,15,16,17].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
           <div className="row-spread"><p className="helper">O texto original foi carregado do manual comentado. Nesta etapa incluímos trechos-base; a migração integral de todas as caixas, tabelas e figuras será feita progressivamente.</p><button className="btn btn-secondary btn-small" onClick={()=>setMostraEditor(!mostraEditor)}>{mostraEditor?"Fechar editor":"Editar texto"}</button></div>
           {mostraEditor ? <>
             <Texto descricao="Texto para este capítulo" valor={textoDoCapitulo(rascunho,pagina)} alterar={v=>definirTexto(pagina,v)} />
@@ -473,7 +548,7 @@ export default function Home() {
           {capituloFixo && <div className="good-note">✓ O usuário não precisa preencher este capítulo para gerar o documento.</div>}
         </Caixa>}
 
-        {[1,2,3,5,6,7,12,13,14,17,18].includes(pagina) && <Caixa titulo="Conteúdo técnico padronizado" nota="Editável por seção">
+        {[1,2,3,5,6,7,12,13,14,17].includes(pagina) && <Caixa titulo="Conteúdo técnico padronizado" nota="Editável por seção">
           <p className="helper">Estas seções já são preenchidas com o conteúdo padrão do manual. Você só precisa editá-las se houver uma necessidade específica da máquina. Elas aparecem automaticamente no Word e no sumário.</p>
           {Object.keys(SECOES_TECNICAS).filter(chave => Number(chave.split(".")[0])===pagina).sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true})).map(chave => <TextoPadraoSecao
             key={chave} numero={chave} valor={textoDaSecao(rascunho,chave)}
@@ -578,6 +653,7 @@ export default function Home() {
               <Campo titulo="Data de fabricação" valor={tecnico.dataFabricacao} mudar={v=>alterarTecnico("dataFabricacao",v)} dica="Ex.: 11/2011, conforme a plaqueta." />
             </div>
           </Caixa>
+          <EditorFabricantes rascunho={rascunho} mudar={alterar}/>
           <Caixa titulo="2.4 Etiquetas de identificação" nota="Fotos opcionais nesta etapa">
             <p className="helper">O modelo contém três etiquetas. Nesta etapa elas entram no Word como fotografias; a reconstrução editável das plaquetas será realizada posteriormente.</p>
             <CampoImagem titulo="Etiqueta de identificação da máquina" valor={rascunho.fotoPlaqueta} alterar={fotoPlaqueta=>alterar({fotoPlaqueta})}/>
@@ -700,13 +776,16 @@ export default function Home() {
           {rascunho.textos["16"]?.trim() && rascunho.textos["16"]!==TEXTOS_BASE["16"] && <Caixa titulo="Texto adicional de rascunho anterior" nota="Legado"><Texto valor={rascunho.textos["16"]} alterar={v=>definirTexto(16,v)}/></Caixa>}
           {rascunho.registros14.length>0 && <EditorRegistros titulo="Registros antigos de manutenção" dica="Esses dados foram preservados de rascunhos anteriores. Serão mantidos como conteúdo complementar no Word enquanto existirem." itens={rascunho.registros14} mudar={registros14=>alterar({registros14})}/>}
         </>}
-        {pagina===17 && <>
+        {pagina===16 && <>
+          <Caixa titulo="16.2 Tipos de manutenção" nota="Descrição padronizada"><p className="helper">Manutenção corretiva, preventiva e preditiva aparecem automaticamente no Word.</p></Caixa>
+          <TextoPadraoSecao numero="16.3" valor={textoDaSecao(rascunho,"16.3")} alterar={v=>definirTextoSecao("16.3",v)} restaurar={()=>restaurarTextoSecao("16.3")}/>
           <EditorDocumentos itens={rascunho.documentos} mudar={documentos=>alterar({documentos})}/>
-          <Caixa titulo="17.1 Telas de configuração de manutenção" nota="Fotos opcionais">
+          <TextoPadraoSecao numero="16.3.2" valor={textoDaSecao(rascunho,"16.3.2")} alterar={v=>definirTextoSecao("16.3.2",v)} restaurar={()=>restaurarTextoSecao("16.3.2")}/>
+          <Caixa titulo="16.3.2 Telas de configuração de manutenção" nota="Fotos opcionais">
             <GaleriaImagens titulo="Imagens das telas de manutenção" imagens={rascunho.telasManutencao} alterar={telasManutencao=>alterar({telasManutencao})} descricao="Insira somente imagens sem senhas ou outros dados sensíveis visíveis."/>
           </Caixa>
         </>}
-        {pagina===18 && <EditorAnexos itens={rascunho.anexos} mudar={anexos=>alterar({anexos})}/>}
+        {pagina===17 && <EditorAnexos itens={rascunho.anexos} mudar={anexos=>alterar({anexos})}/>}
       </>}
 
       {mensagem && <div className="message" role="status">{mensagem}</div>}

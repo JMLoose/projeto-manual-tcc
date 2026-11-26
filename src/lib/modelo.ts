@@ -20,7 +20,6 @@ export const CAPITULOS = [
   "Desmontagem, desativação e descarte",
   "Problemas conhecidos e melhores práticas",
   "Manutenção",
-  "Documentos de apoio",
   "Lista de anexos",
 ] as const;
 
@@ -59,6 +58,23 @@ export function novosDadosTecnicos(): DadosTecnicos {
     frequencia: "", potenciaInstalada: "", configuracaoRede: "", controle: "", dataFabricacao: "" };
 }
 
+/** Campos do fabricante conforme o Manual_122264, item 2.3. */
+export type DadosFabricante = {
+  nome: string; endereco: string; bairro: string; cidade: string; estado: string; pais: string;
+  cep: string; cnpj: string; inscricaoEstadual: string; registroCrea: string; telefone: string; site: string;
+};
+export const FABRICANTE_WEG_PADRAO: DadosFabricante = {
+  nome: "WEG Equipamentos Elétricos S.A. – Motores Industriais",
+  endereco: "Rua Venâncio da Silva Porto, 399", bairro: "Nova Brasília",
+  cidade: "Jaraguá do Sul", estado: "Santa Catarina", pais: "Brasil", cep: "89252-230",
+  cnpj: "07.175.725/0012-12", inscricaoEstadual: "255.083.890",
+  registroCrea: "076379-4", telefone: "+55 (47) 3276-4000", site: "www.weg.net",
+};
+export function novosDadosOutroFabricante(): DadosFabricante {
+  return { nome:"", endereco:"", bairro:"", cidade:"", estado:"", pais:"Brasil", cep:"",
+    cnpj:"", inscricaoEstadual:"", registroCrea:"", telefone:"", site:"" };
+}
+
 export type Imagem = { id: string; nome: string; dados: string; largura: number; altura: number };
 export type Ponto = { id: string; x: number; y: number; titulo: string; descricao: string; foto: Imagem | null };
 export type Etapa = { id: string; titulo: string; descricao: string; foto: Imagem | null };
@@ -85,16 +101,19 @@ export type SubtopicoOperacao = Registro;
 export type EtapaCiclo = { id: string; titulo: string; descricao: string };
 /** Referências externas; QR gerado localmente, apenas quando a URL é válida. */
 export type DocumentoApoio = Registro & { url: string; gerarQr: boolean };
-/** Relação de anexos, sem tentar embutir PDFs/arquivos externos no DOCX nesta etapa. */
-export type Anexo = Registro & { tipo: string; referencia: string };
+/** Anexo com identificação e páginas do PDF preservadas como imagens. */
+export type Anexo = Registro & { tipo: string; referencia: string; pdf: PdfManutencao | null };
 
 export type Rascunho = {
-  versao: 8;
+  versao: 9;
   identificacao: {
     nome: string; codigo: string; fabricante: string; modelo: string;
     serie: string; patrimonio: string; revisao: string; data: string; idioma: string;
   };
   dadosTecnicos: DadosTecnicos;
+  dadosFabricanteWeg: DadosFabricante;
+  incluirOutroFabricante: boolean;
+  dadosOutroFabricante: DadosFabricante;
   fotoCapa: Imagem | null;
   fotoPlaqueta: Imagem | null;
   fotoPlaquetaEletrica: Imagem | null;
@@ -140,9 +159,10 @@ export type Rascunho = {
 
 export function novoRascunho(): Rascunho {
   return {
-    versao: 8,
-    identificacao: { nome: "", codigo: "", fabricante: "", modelo: "", serie: "", patrimonio: "", revisao: "R00", data: new Date().toISOString().slice(0, 10), idioma: "Português" },
-    dadosTecnicos: novosDadosTecnicos(), fotoPlaqueta: null, fotoPlaquetaEletrica: null, fotoPlaquetaSeguranca: null, fotosEmergencia: [],
+    versao: 9,
+    identificacao: { nome: "", codigo: "", fabricante: FABRICANTE_WEG_PADRAO.nome, modelo: "", serie: "", patrimonio: "", revisao: "R00", data: new Date().toISOString().slice(0, 10), idioma: "Português" },
+    dadosTecnicos: novosDadosTecnicos(), dadosFabricanteWeg: {...FABRICANTE_WEG_PADRAO},
+    incluirOutroFabricante: false, dadosOutroFabricante: novosDadosOutroFabricante(), fotoPlaqueta: null, fotoPlaquetaEletrica: null, fotoPlaquetaSeguranca: null, fotosEmergencia: [],
     fotoCapa: null, adesivos: [], fotoIntervencao: null, componentes: [],
     interfaceOperacaoSelecionados: [], componentesInterfacePersonalizados: [],
     possuiTorreLuminosa: false, possuiIhm: false, fotoIhm: null, telasUsuario: [], textos: {},
@@ -163,7 +183,7 @@ export function textoDoCapitulo(r: Rascunho, numero: number) {
 export function textoDaSecao(r: Rascunho, chave: string): string {
   const texto = r.textosSecoes?.[chave] ?? SECOES_TECNICAS[chave]?.texto ?? "";
   // O modelo usa esta expressão como placeholder; evita imprimí-la literalmente.
-  return chave === "1.4" ? texto.replace("Fabricante: Nome do fabricante.", `Fabricante: ${r.identificacao.fabricante || "Não informado"}.`) : texto;
+  return chave === "1.4" ? texto.replace("Fabricante: Nome do fabricante.", `Fabricante: ${r.dadosFabricanteWeg.nome || "WEG"}.`) : texto;
 }
 
 export function novoDocumentoApoio(): DocumentoApoio {
@@ -171,7 +191,7 @@ export function novoDocumentoApoio(): DocumentoApoio {
 }
 
 export function novoAnexo(): Anexo {
-  return { ...novoRegistro(), tipo: "Outro", referencia: "" };
+  return { ...novoRegistro(), tipo: "Esquema elétrico", referencia: "", pdf: null };
 }
 
 export function novaEtapaCiclo(): EtapaCiclo {
@@ -195,18 +215,51 @@ function migrarChavesTexto(registro: Record<string, string>): Record<string, str
   return saida;
 }
 
+/** Na versão 9 o antigo capítulo 17 foi movido para 16.3 e o antigo 18 virou 17. */
+function migrarAjuste3(registro: Record<string,string>): Record<string,string> {
+  const convertido: Record<string,string> = {};
+  for (const [chave, valor] of Object.entries(registro)) {
+    const novo = chave === "18" ? "17" : chave === "17" ? "16.3" :
+      chave === "17.1" ? "16.3.2" : chave.startsWith("18.") ? "17" + chave.slice(2) : chave;
+    convertido[novo] = valor;
+  }
+  return convertido;
+}
+
 /** Abre rascunhos das Etapas 1 a 6, preservando suas edições por capítulo. */
 export function normalizarRascunho(valor: unknown): Rascunho {
   if (!valor || typeof valor !== "object") throw new Error("Arquivo JSON inválido.");
-  const bruto = valor as Partial<Rascunho> & { versao?: number };
-  if (![1, 2, 3, 4, 5, 6, 7, 8].includes(bruto.versao ?? -1) || !bruto.identificacao ||
+  const bruto = valor as Omit<Partial<Rascunho>,"versao"> & { versao?: number };
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(bruto.versao ?? -1) || !bruto.identificacao ||
       !Array.isArray(bruto.componentes) || !Array.isArray(bruto.pontos) ||
       !bruto.textos || typeof bruto.textos !== "object") {
     throw new Error("Rascunho inválido ou incompatível com esta versão.");
   }
+  const textosAntigos=bruto.versao >= 7 ? { ...bruto.textos } : migrarChavesTexto(bruto.textos);
+  const textosSecoesAntigos=bruto.textosSecoes && typeof bruto.textosSecoes === "object" ?
+    (bruto.versao >= 7 ? {...bruto.textosSecoes} : migrarChavesTexto(bruto.textosSecoes)) : {};
+  const textosNovos = bruto.versao >= 9 ? textosAntigos : migrarAjuste3(textosAntigos);
+  // Textos de apoio que eram de um capítulo independente migram para textosSecoes (16.3).
+  if (bruto.versao < 9) delete textosNovos["16.3"];
+  const secoesNovas = bruto.versao >= 9 ? textosSecoesAntigos : migrarAjuste3(textosSecoesAntigos);
+  // O texto livre do antigo capítulo 17 pertence a Documentos de Apoio, agora 16.3.
+  if (bruto.versao < 9 && textosAntigos["17"]?.trim() && !secoesNovas["16.3"]?.trim()) {
+    secoesNovas["16.3"] = textosAntigos["17"];
+  }
+  // Preserva fabricante cadastrado em versões antigas, sem substituir a WEG obrigatória.
+  const fabricanteLegado=String(bruto.identificacao.fabricante || "").trim();
+  const fabricanteExtraLegado = fabricanteLegado && !/weg/i.test(fabricanteLegado);
   return {
-    ...novoRascunho(), ...bruto, versao: 8,
-    textos: bruto.versao >= 7 ? { ...bruto.textos } : migrarChavesTexto(bruto.textos),
+    ...novoRascunho(), ...bruto, versao: 9,
+    textos: textosNovos,
+    textosSecoes: secoesNovas,
+    dadosFabricanteWeg: {...FABRICANTE_WEG_PADRAO, ...bruto.dadosFabricanteWeg},
+    incluirOutroFabricante: bruto.incluirOutroFabricante === true || (!!(bruto.versao<9 && fabricanteExtraLegado)),
+    dadosOutroFabricante: {
+      ...novosDadosOutroFabricante(), ...bruto.dadosOutroFabricante,
+      nome: bruto.versao<9 && fabricanteExtraLegado && !bruto.dadosOutroFabricante?.nome?.trim()
+        ? fabricanteLegado : (bruto.dadosOutroFabricante?.nome ?? ""),
+    },
     interfaceOperacaoSelecionados: Array.isArray(bruto.interfaceOperacaoSelecionados) ? bruto.interfaceOperacaoSelecionados : [],
     componentesInterfacePersonalizados: Array.isArray(bruto.componentesInterfacePersonalizados) ?
       bruto.componentesInterfacePersonalizados.filter(c=>["botoes","seletoras","sinalizadoras"].includes(c.grupo)) : [],
@@ -228,7 +281,10 @@ export function normalizarRascunho(valor: unknown): Rascunho {
     fotoFluxogramaSeguranca: bruto.fotoFluxogramaSeguranca ?? null,
     normas: Array.isArray(bruto.normas) ? bruto.normas.map((n,i)=>({id:n.id ?? `norma-${i+1}`,codigo:n.codigo ?? "",descricao:n.descricao ?? ""})) : NORMAS_PADRAO.map(n=>({...n})),
     documentos: Array.isArray(bruto.documentos) ? bruto.documentos.map(d=>({ ...d, url: d.url ?? "", gerarQr: d.gerarQr ?? true })) : [],
-    anexos: Array.isArray(bruto.anexos) ? bruto.anexos.map(a=>({ ...a, tipo: a.tipo ?? "Outro", referencia: a.referencia ?? "" })) : [],
+    anexos: Array.isArray(bruto.anexos) ? bruto.anexos.map(a=>({
+      ...a, tipo: a.tipo ?? "Outro documento", referencia: a.referencia ?? "",
+      pdf: a.pdf && Array.isArray(a.pdf.paginas) ? {nome: String(a.pdf.nome||"Anexo.pdf"),paginas:a.pdf.paginas} : null,
+    })) : [],
     subtopicosModoManual: Array.isArray(bruto.subtopicosModoManual) ? bruto.subtopicosModoManual : [],
     subtopicosModoAutomatico: Array.isArray(bruto.subtopicosModoAutomatico) ? bruto.subtopicosModoAutomatico : [],
     subtopicosCiclo: Array.isArray(bruto.subtopicosCiclo) ? bruto.subtopicosCiclo : [],
@@ -242,8 +298,6 @@ export function normalizarRascunho(valor: unknown): Rascunho {
     fotoPlaqueta: bruto.fotoPlaqueta ?? null,
     fotoPlaquetaEletrica: bruto.fotoPlaquetaEletrica ?? null,
     fotoPlaquetaSeguranca: bruto.fotoPlaquetaSeguranca ?? null,
-    textosSecoes: bruto.textosSecoes && typeof bruto.textosSecoes === "object" ?
-      (bruto.versao >= 7 ? bruto.textosSecoes : migrarChavesTexto(bruto.textosSecoes)) : {},
     bornesAlimentacao: Array.isArray(bruto.bornesAlimentacao) ? bruto.bornesAlimentacao : BORNES_PADRAO.map(x=>({...x})),
     rotinaLimpeza: Array.isArray(bruto.rotinaLimpeza) ? bruto.rotinaLimpeza : ROTINA_LIMPEZA_PADRAO.map(x=>({...x})),
     fotoChaveLigada: bruto.fotoChaveLigada ?? null,

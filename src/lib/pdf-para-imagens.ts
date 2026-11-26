@@ -22,13 +22,13 @@ export async function pdfParaImagens(
   let pdf: Awaited<typeof task.promise> | null = null;
   try {
     pdf = await task.promise;
-    if (pdf.numPages > 30) throw new Error(`Este PDF tem ${pdf.numPages} páginas; o limite atual é 30.`);
+    if (pdf.numPages > 200) throw new Error(`Este PDF tem ${pdf.numPages} páginas; o limite atual é 200.`);
     const paginas: Imagem[] = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       progresso?.(n, pdf.numPages);
       const pagina = await pdf.getPage(n);
       const original = pagina.getViewport({ scale: 1 });
-      const viewport = pagina.getViewport({ scale: Math.min(1200 / original.width, 1550 / original.height) });
+      const viewport = pagina.getViewport({ scale: Math.min(1700 / original.width, 2400 / original.height) });
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(viewport.width));
       canvas.height = Math.max(1, Math.round(viewport.height));
@@ -37,12 +37,14 @@ export async function pdfParaImagens(
       contexto.fillStyle = "white";
       contexto.fillRect(0, 0, canvas.width, canvas.height);
       await pagina.render({ canvasContext: contexto, viewport, canvas }).promise;
-      const dados = canvas.toDataURL("image/jpeg", 0.85);
+      const dados = canvas.toDataURL("image/jpeg", 0.87);
       paginas.push({id: crypto.randomUUID(),nome:`${arquivo.name} - página ${n}`,dados,
         largura:canvas.width,altura:canvas.height});
       pagina.cleanup();
       canvas.width = 0;
       canvas.height = 0;
+      // Permite que o navegador atualize a interface durante PDFs longos.
+      if (n % 4 === 0) await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
     return { nome: arquivo.name, paginas };
   } catch (erro) {
