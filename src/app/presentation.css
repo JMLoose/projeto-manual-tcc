@@ -1,0 +1,199 @@
+/* Correção visual do Ajuste 5 — importado explicitamente no layout.
+   Este arquivo é independente das regras anteriores de globals.css. */
+:root {
+  --ui-navy: #082c42;
+  --ui-navy-soft: #0e405b;
+  --ui-cyan: #22a7c6;
+  --ui-paper: #ffffff;
+  --ui-bg: #f2f7fa;
+  --ui-border: #d8e5ec;
+  --ui-muted: #617a8b;
+}
+
+/* MENU INICIAL */
+.ui-page {
+  min-height: 100vh;
+  width: 100%;
+  background: linear-gradient(145deg, #f4f9fb 0%, #f6fafc 55%, #eaf4f8 100%);
+  color: #183e53;
+  padding: 0 26px 72px;
+}
+.ui-topbar {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 25px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #dce9ee;
+}
+.ui-brandmark {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #0a425e;
+  color: white;
+  font-weight: 850;
+  font-size: 22px;
+  box-shadow: 0 6px 16px #0a425e20;
+}
+.ui-brandname { font-size: 15px; font-weight: 800; color: #10394d; letter-spacing: -.2px; }
+.ui-brandcaption { margin-top: 4px; font-size: 11px; color: #698293; }
+.ui-top-label { margin-left: auto; font-size: 11px; color: #648194; background: #e5f3f8; border-radius: 99px; padding: 8px 12px; font-weight: 700; }
+.ui-container { max-width: 1080px; margin: 0 auto; }
+.ui-hero { padding: 58px 0 32px; max-width: 790px; }
+.ui-eyebrow { color: #137b9a; text-transform: uppercase; letter-spacing: 1.45px; font-size: 11px; font-weight: 800; }
+.ui-hero h1 { font-size: clamp(30px, 4vw, 43px); margin: 13px 0 15px; color: #082f45; letter-spacing: -1.5px; line-height: 1.12; }
+.ui-hero p { font-size: 15px; color: #5a7586; line-height: 1.7; margin: 0; max-width: 690px; }
+.ui-section-heading { margin: 8px 0 17px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ui-section-heading h2 { color: #183e53; font-size: 17px; margin: 0; }
+.ui-section-heading span { font-size: 12px; color: #688595; }
+.ui-card-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.ui-menu-card {
+  min-width: 0;
+  min-height: 230px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  text-decoration: none;
+  color: #193b4e;
+  background: #fff;
+  border: 1px solid #d9e6ed;
+  padding: 27px;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(16, 73, 104, .055);
+  transition: transform .16s, box-shadow .16s, border-color .16s;
+}
+.ui-menu-card:hover { transform: translateY(-3px); border-color: #65bcd0; box-shadow: 0 16px 36px rgba(16, 73, 104, .12); }
+.ui-menu-card:focus-visible { outline: 3px solid #22a7c6; outline-offset: 3px; }
+.ui-card-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.ui-card-icon { width: 54px; height: 54px; flex-shrink: 0; border-radius: 14px; background: #e8f6fb; display: grid; place-items: center; color: #0a7997; }
+.ui-card-icon svg { width: 28px; height: 28px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ui-card-number { color: #9ab1c0; font-size: 12px; font-weight: 800; }
+.ui-menu-card strong { color: #123c52; display: block; font-size: 20px; letter-spacing: -.4px; }
+.ui-menu-card p { margin: 0; flex: 1; color: #5e7889; font-size: 13px; line-height: 1.6; }
+.ui-card-action { color: #077d9e; font-size: 13px; font-weight: 800; display: flex; gap: 7px; align-items: center; }
+.ui-menu-note { display: flex; align-items: flex-start; gap: 11px; background: #eaf5fa; border: 1px solid #cfe5ef; border-left: 4px solid #23a2bd; padding: 17px 19px; margin-top: 24px; border-radius: 10px; font-size: 12px; color: #446b7f; line-height: 1.65; }
+.ui-menu-note svg { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; stroke: #127b98; fill: none; stroke-width: 2; }
+.ui-menu-note p { margin: 0; }
+.ui-menu-note strong { color: #214f65; }
+.ui-back { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; color: #167794; font-size: 13px; font-weight: 750; text-decoration: none; }
+.ui-back:hover { text-decoration: underline; }
+.ui-empty { background: white; border: 1px solid #dce8ed; border-radius: 16px; padding: 36px; box-shadow: 0 10px 30px #0b49610a; }
+.ui-empty-icon { background: #eaf7fa; color: #167b97; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 12px; }
+.ui-empty-icon svg { width: 28px; height: 28px; stroke: currentColor; stroke-width: 1.7; fill: none; }
+.ui-empty h2 { color: #173d53; font-size: 21px; margin: 17px 0 8px; }
+.ui-empty p { color: #607a8b; line-height: 1.75; font-size: 13px; max-width: 680px; }
+.ui-empty ul { color: #4c6b7d; line-height: 2; padding-left: 19px; font-size: 13px; margin-bottom: 24px; }
+.ui-empty-cta { background: #096b8d; color: white; display: inline-flex; text-decoration: none; border-radius: 9px; padding: 12px 16px; font-weight: 750; font-size: 13px; }
+.ui-empty-cta:hover { background: #055577; }
+
+/* FORMULÁRIO: barra de progresso e etiquetas compactas */
+.app-shell .sidebar { width: 326px; min-width: 326px; background: #082f46; }
+.app-shell .app-brand { padding: 20px 18px 18px; }
+.app-shell .nav-home { padding: 16px 18px 3px; font-size: 12px; }
+.app-shell .nav-home a { display: inline-flex; gap: 5px; color: #b9e5f2; text-decoration: none; align-items: center; }
+.app-shell .nav-home a:hover { text-decoration: underline; }
+.app-shell .sidebar-title { padding: 22px 18px 10px; font-size: 10px; font-weight: 800; color: #9bbccc; letter-spacing: 1.3px; }
+.app-shell .progress-summary {
+  margin: 0 14px 3px;
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(199,235,245,.14);
+  border-radius: 11px;
+  padding: 14px;
+  display: block;
+  color: #f1faff;
+}
+.app-shell .progress-summary strong { display: block; color: #fff; font-size: 14px; line-height: 1.45; }
+.app-shell .progress-count { color: #9dd8e8; font-size: 12px; font-weight: 700; margin-top: 4px; }
+.app-shell .progress-track { display: block; width: 100%; height: 9px; border-radius: 99px; background: #42667a; margin: 12px 0 8px; overflow: hidden; }
+.app-shell .progress-fill { height: 100%; display: block; background: linear-gradient(90deg,#15a98e,#5de1b7); border-radius: 99px; transition: width .25s ease; }
+.app-shell .progress-summary small { display: block; font-size: 11px; color: #b7d1dd; line-height: 1.5; margin-top: 4px; }
+.app-shell .sidebar nav { padding: 0 10px 14px; display: flex; flex-direction: column; gap: 3px; }
+.app-shell .sidebar .nav-item {
+  display: grid;
+  grid-template-columns: 25px minmax(0,1fr) auto;
+  align-items: center;
+  column-gap: 9px;
+  width: 100%;
+  min-height: 45px;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  background: transparent;
+  padding: 9px 9px;
+  border-radius: 8px;
+  color: #d4e6ef;
+  text-align: left;
+  margin: 0;
+}
+.app-shell .sidebar .nav-item:hover { background: #16445c; }
+.app-shell .sidebar .nav-item.nav-active { color: white; background: rgba(85, 166, 201, .12); border-left-color: #4cd5e9; }
+.app-shell .sidebar .nav-num { width: auto; font-size: 11px; color: #93d1e5; font-weight: 800; }
+.app-shell .sidebar .nav-text { min-width: 0; font-size: 12px; line-height: 1.35; font-weight: 560; overflow-wrap: normal; }
+.app-shell .nav-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: none;
+  padding: 3px 7px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  border: 0;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+/* Badge único, discreto e legível; sem bloco de fundo adicional. */
+.app-shell .nav-status.status-pendente { background: #ffe1e3; color: #a6212f; }
+.app-shell .nav-status.status-andamento { background: #fff0c6; color: #785000; }
+.app-shell .nav-status.status-concluido { background: #d6f6e5; color: #076c45; }
+.app-shell .nav-status.status-padrao { background: #dceffd; color: #155d86; }
+.app-shell .nav-status.status-nao-aplica { background: #e5eaef; color: #556777; }
+.app-shell .sidebar-foot { margin: auto 16px 20px; padding-top: 13px; border-top: 1px solid #2a5368; }
+.app-shell .status-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0 11px; }
+.app-shell .status-legend-item { display: flex; align-items: center; gap: 5px; font-size: 10px; color: #b5ccda; }
+.app-shell .status-dot { display: inline-block; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 99px; }
+.app-shell .status-dot.status-pendente { background: #ff5b6b; }
+.app-shell .status-dot.status-andamento { background: #ffd172; }
+.app-shell .status-dot.status-concluido { background: #50d6a6; }
+.app-shell .status-dot.status-padrao { background: #8cc7ec; }
+.app-shell .status-dot.status-nao-aplica { background: #d8dde1; }
+.app-shell .current-progress { margin: 11px 0 8px; gap: 9px; }
+.app-shell .current-progress .nav-status { font-size: 11px; }
+.app-shell .current-progress small { font-size: 11px; }
+
+@media (max-width: 1100px) {
+  .app-shell .sidebar { width: 282px; min-width: 282px; }
+  .app-shell .sidebar .nav-item { grid-template-columns: 23px minmax(0,1fr) auto; column-gap: 6px; }
+  .app-shell .sidebar .nav-status { font-size: 8px; padding: 3px 6px; }
+}
+@media (max-width: 750px) {
+  .ui-page { padding: 0 18px 40px; }
+  .ui-top-label { display: none; }
+  .ui-hero { padding: 36px 0 24px; }
+  .ui-card-grid { grid-template-columns: 1fr; }
+  .ui-menu-card { min-height: 196px; padding: 23px; }
+  .ui-section-heading { display: block; }
+  .ui-section-heading span { display: block; margin-top: 5px; }
+  .app-shell .sidebar { width: 100%; min-width: 0; height: auto; min-height: 0; max-height: none; position: relative; }
+  .app-shell .sidebar .nav-item { min-height: 42px; }
+  .app-shell .sidebar nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; max-height: 315px; overflow-y: auto; padding-bottom: 12px; }
+  .app-shell .sidebar .sidebar-title { display: block; padding: 13px 15px 8px; }
+  .app-shell .sidebar .sidebar-foot { display: none; }
+  .app-shell .progress-summary { margin: 0 12px 7px; padding: 10px 12px; }
+  .app-shell .progress-summary small { display: none; }
+}
+@media (max-width: 510px) {
+  .app-shell .sidebar nav { grid-template-columns: 1fr; max-height: 260px; }
+  .app-shell .sidebar .nav-status { font-size: 9px; padding: 3px 6px; }
+  .ui-topbar { padding: 18px 0; }
+  .ui-empty { padding: 22px; }
+}
