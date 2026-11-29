@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { progressoFormulario, type EstadoEtapa } from "@/lib/progresso-formulario";
 import CampoImagem, { lerImagem } from "@/components/CampoImagem";
@@ -461,6 +461,34 @@ export default function Home() {
   const [mensagem, setMensagem] = useState("");
   const [reposicionarPonto, setReposicionarPonto] = useState<string | null>(null);
   const importacaoRef = useRef<HTMLInputElement>(null);
+  const [manualId, setManualId] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+  const [salvoEm, setSalvoEm] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (!id) return;
+    let ativo = true;
+    setCarregando(true);
+    fetch(`/api/manuais/${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async r => {
+        const body = await r.json();
+        if (!r.ok) throw new Error(body.erro || "Não foi possível carregar o manual.");
+        return body;
+      })
+      .then(body => {
+        if (!ativo) return;
+        setRascunho(normalizarRascunho(body.manual.rascunho));
+        setManualId(body.manual.id);
+        setSalvoEm(body.manual.atualizadoEm);
+        setMensagem("Manual recuperado do PostgreSQL. Você pode editar e salvar novamente.");
+      })
+      .catch(e => { if (ativo) setMensagem(`Erro ao carregar: ${e instanceof Error ? e.message : "erro desconhecido"}`); })
+      .finally(() => { if (ativo) setCarregando(false); });
+    return () => { ativo = false; };
+  }, []);
+
 
   const alterar = (patch: Partial<Rascunho>) => setRascunho(prev => ({ ...prev, ...patch }));
   const alterarId = (campo: keyof Rascunho["identificacao"], valor: string) => setRascunho(prev => ({ ...prev, identificacao: { ...prev.identificacao, [campo]: valor } }));
@@ -488,10 +516,35 @@ export default function Home() {
     try {
       if (arquivo.size > 35 * 1024 * 1024) throw new Error("Rascunho acima do limite de 35 MB.");
       const lido = normalizarRascunho(JSON.parse(await arquivo.text()));
-      setRascunho(lido); mudarPagina(0); setMensagem("Rascunho importado com sucesso (compatível com as Etapas 1 a 6 e os ajustes posteriores).");
+      setRascunho(lido); setManualId(null); setSalvoEm(null);
+      window.history.replaceState(null, "", "/formulario");
+      mudarPagina(0); setMensagem("Rascunho importado. Clique em Salvar no banco para criar um novo registro no PostgreSQL.");
     } catch(err) { setMensagem(err instanceof Error ? err.message : "Erro ao importar rascunho."); }
     event.target.value = "";
   };
+  const salvarNoBanco = async () => {
+    if (salvando || carregando) return;
+    setSalvando(true);
+    setMensagem("Gravando manual e fotografias no armazenamento local...");
+    try {
+      const url = manualId ? `/api/manuais/${encodeURIComponent(manualId)}` : "/api/manuais";
+      const resposta = await fetch(url, {
+        method: manualId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rascunho }),
+      });
+      const dados = await resposta.json();
+      if (!resposta.ok) throw new Error(dados.erro || `Erro HTTP ${resposta.status}`);
+      const id = dados.manual.id as string;
+      setManualId(id);
+      setSalvoEm(dados.manual.atualizadoEm);
+      window.history.replaceState(null, "", `/formulario?id=${encodeURIComponent(id)}`);
+      setMensagem("Manual salvo no PostgreSQL! Agora ele aparece em Manuais criados.");
+    } catch (err) {
+      setMensagem("Falha ao salvar: " + (err instanceof Error ? err.message : "Erro desconhecido"));
+    } finally { setSalvando(false); }
+  };
+
   const gerarWord = async () => {
     if (!data.nome.trim()) { mudarPagina(0); setMensagem("Preencha o nome técnico da máquina antes de gerar o Word."); return; }
     if (rascunho.incluirOutroFabricante && !rascunho.dadosOutroFabricante.nome.trim()) {
@@ -525,7 +578,7 @@ export default function Home() {
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="app-brand"><div className="brand-symbol">M</div><div><strong>Manual de Máquinas</strong><span>Gerador de documentação</span></div></div>
-      <div className="nav-home"><Link href="/" onClick={e=>{if(!window.confirm("Voltar ao menu? Dados ainda não salvos no PostgreSQL serão perdidos. Exporte o rascunho JSON antes de sair.")) e.preventDefault();}}>← Menu inicial</Link></div>
+      <div className="nav-home"><Link href="/" onClick={e=>{if(!window.confirm("Voltar ao menu? Salve as alterações recentes no banco antes de sair.")) e.preventDefault();}}>← Menu inicial</Link></div>
       <div className="sidebar-title">PROGRESSO DO MANUAL</div>
       <div className="progress-summary">
         <strong>{percentual}% do preenchimento concluído</strong>
@@ -547,14 +600,14 @@ export default function Home() {
       </nav>
       <div className="sidebar-foot"><strong>LEGENDA</strong>
         <div className="status-legend">{(["pendente","andamento","concluido","padrao","nao-aplica"] as EstadoEtapa[]).map(e=><span key={e} className="status-legend-item"><i className={`status-dot status-${e}`} aria-hidden="true"/>{rotulosCompletos[e]}</span>)}</div>
-        Etapa 7 e PostgreSQL ainda não integrados
+        PostgreSQL local · versão de desenvolvimento
       </div>
     </aside>
 
     <main className="main-content">
-      <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><div className="current-progress"><span className={`nav-status status-${todasEtapas[pagina].estado}`}>{rotulosEstado[todasEtapas[pagina].estado]}</span><small>{todasEtapas[pagina].detalhe}</small></div><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">● Desenvolvimento local</div></header>
+      <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><div className="current-progress"><span className={`nav-status status-${todasEtapas[pagina].estado}`}>{rotulosEstado[todasEtapas[pagina].estado]}</span><small>{todasEtapas[pagina].detalhe}</small></div><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">{carregando ? "● Carregando..." : salvando ? "● Salvando..." : manualId ? "● Manual salvo no banco" : "● Novo manual"}</div></header>
 
-      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Ajuste 5.</strong> <b>* Obrigatório</b> identifica os campos exigidos na geração, <b>Essencial</b> indica os itens usados no progresso, e <b>Texto padrão</b> indica dados pré-preenchidos e editáveis. Os indicadores são orientativos; o banco ainda não foi conectado. Salve seu rascunho JSON antes de fechar ou voltar ao menu.</span></div>
+      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Ajuste 5.</strong> <b>* Obrigatório</b> identifica os campos exigidos na geração, <b>Essencial</b> indica os itens usados no progresso, e <b>Texto padrão</b> indica dados pré-preenchidos e editáveis. Os indicadores são orientativos. Salve no PostgreSQL e faça backup em JSON antes de alterações importantes.</span></div>
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
@@ -824,9 +877,11 @@ export default function Home() {
         {pagina===17 && <EditorAnexos itens={rascunho.anexos} mudar={anexos=>alterar({anexos})}/>}
       </>}
 
+      {carregando && <div className="message" role="status">Carregando os dados e as imagens do PostgreSQL...</div>}
+      {salvoEm && <div className="field-help" style={{marginBottom:8}}>Último salvamento: {new Date(salvoEm).toLocaleString("pt-BR")}</div>}
       {mensagem && <div className="message" role="status">{mensagem}</div>}
       <footer className="bottom-actions">
-        <div className="draft-actions"><button className="btn btn-secondary" onClick={exportarJson}>↓ Salvar rascunho JSON</button><button className="btn btn-secondary" onClick={()=>importacaoRef.current?.click()}>↑ Importar rascunho</button><input ref={importacaoRef} className="hidden-input" type="file" accept="application/json,.json" onChange={importarJson}/></div>
+        <div className="draft-actions"><button className="btn btn-primary" onClick={salvarNoBanco} disabled={salvando || carregando}>{salvando ? "Salvando..." : manualId ? "✓ Atualizar no banco" : "▣ Salvar no banco"}</button><button className="btn btn-secondary" onClick={exportarJson}>↓ Backup JSON</button><button className="btn btn-secondary" onClick={()=>importacaoRef.current?.click()}>↑ Importar rascunho</button><input ref={importacaoRef} className="hidden-input" type="file" accept="application/json,.json" onChange={importarJson}/></div>
         <div className="right-actions">{pagina>0&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina-1)}>← Anterior</button>}{pagina<CAPITULOS.length&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina+1)}>Próximo →</button>}<button className="btn btn-primary" onClick={gerarWord} disabled={gerando}>{gerando?"Gerando...":"▣ Gerar Word"}</button></div>
       </footer>
     </main>

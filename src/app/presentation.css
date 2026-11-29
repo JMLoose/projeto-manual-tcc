@@ -197,3 +197,23 @@
   .ui-topbar { padding: 18px 0; }
   .ui-empty { padding: 22px; }
 }
+
+/* BACKEND MVP: lista real de manuais */
+.ui-list-actions { display:flex; justify-content:space-between; align-items:end; gap:16px; margin: 6px 0 24px; flex-wrap:wrap; }
+.ui-search-label { display:flex; flex-direction:column; gap:7px; color:#35566b; font-weight:700; font-size:12px; flex:1; max-width:510px; }
+.ui-search-label input { padding:12px 14px; border-radius:9px; border:1px solid #c9dce7; background:#fff; color:#153b50; font:inherit; font-size:14px; }
+.ui-list-wrap { background:#fff; border:1px solid #dce8ed; border-radius:14px; box-shadow:0 10px 25px #0b49610a; overflow:hidden; }
+.ui-list-count { padding:16px 20px 12px; margin:0; color:#557285; font-size:12px; }
+.ui-table-scroll { overflow-x:auto; }
+.ui-manuals-table { width:100%; border-collapse:collapse; min-width:790px; text-align:left; color:#23485e; font-size:13px; }
+.ui-manuals-table th { color:#23566d; background:#eff8fb; font-size:11px; letter-spacing:.3px; padding:13px 15px; }
+.ui-manuals-table td { padding:15px; border-top:1px solid #e4edf1; vertical-align:middle; }
+.ui-manuals-table td strong { display:block; color:#173b50; }
+.ui-manuals-table td small { display:block; color:#7b94a3; font-size:11px; margin-top:3px; }
+.ui-row-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.ui-row-actions a, .ui-row-actions button { border:1px solid #c9dae4; background:#fff; border-radius:7px; padding:7px 9px; font-weight:700; color:#166381; font-size:12px; text-decoration:none; cursor:pointer; white-space:nowrap; }
+.ui-row-actions .ui-action-delete { color:#b53342; border-color:#edc6cd; }
+.ui-row-actions a:hover,.ui-row-actions button:hover { background:#eff8fb; }
+.ui-row-actions button:disabled { opacity:.5; cursor:wait; }
+.ui-error { padding:12px 15px; background:#ffebee; color:#a92234; border:1px solid #f4c9d0; border-radius:9px; margin-bottom:16px; }
+.ui-list-foot { color:#7b94a3; font-size:11px; margin-top:18px; }

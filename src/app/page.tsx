@@ -30,11 +30,11 @@ export default function MenuInicial() {
         <Link href="/manuais" className="ui-menu-card">
           <div className="ui-card-top"><span className="ui-card-icon"><Icon kind="files"/></span><span className="ui-card-number">02</span></div>
           <strong>Manuais criados</strong>
-          <p>Área de consulta, edição e exclusão. Os registros serão exibidos após a integração com o PostgreSQL.</p>
+          <p>Área de consulta, edição e exclusão. Consulte registros salvos no PostgreSQL local.</p>
           <span className="ui-card-action">Ver manuais <span aria-hidden="true">→</span></span>
         </Link>
       </div>
-      <aside className="ui-menu-note"><Icon kind="info"/><p><strong>Antes da integração com o banco:</strong> o formulário funciona, mas ainda não salva os manuais automaticamente. Utilize <strong>Salvar rascunho JSON</strong> para guardar o trabalho.</p></aside>
+      <aside className="ui-menu-note"><Icon kind="info"/><p><strong>PostgreSQL local:</strong> use <strong>Salvar no banco</strong> no formulário. O backup em JSON continua disponível.</p></aside>
     </div>
   </main>;
 }

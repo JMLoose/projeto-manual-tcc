@@ -1,0 +1,24 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Um registro por manual; a estrutura completa dos 17 capítulos fica em JSONB.
+/// Fotografias e páginas de PDF ficam em arquivos locais, fora do banco.
+model Manual {
+  id          String   @id @default(uuid()) @db.Uuid
+  nome        String
+  patrimonio  String   @default("")
+  modelo      String   @default("")
+  codigo      String   @default("")
+  conteudo    Json     @db.JsonB
+  criadoEm    DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([patrimonio])
+  @@index([atualizadoEm])
+}
