@@ -74,16 +74,57 @@ export async function exportarWord(r: Rascunho): Promise<void> {
   let orientacaoSecaoPdf: "vertical" | "horizontal" | null = null;
   const novaSecaoNormal = () => {
     if (blocos.length === 0) return;
-    const conteudo = blocos;
+    const logo = imagensPadrao.get("/identidade/marca-weg.png");
+    const cabecalho = new Table({
+      width: { size: 9500, type: WidthType.DXA },
+      borders: {
+        top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE },
+        left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE },
+        insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE },
+      },
+      rows: [new TableRow({ children: [
+        new TableCell({ width: { size: 1900, type: WidthType.DXA }, children: [new Paragraph({
+          children: logo ? [new ImageRun({ data: bytesDaImagem(logo), type: "png", transformation: { width: 66, height: 46 } })] : [new TextRun({ text: "WEG", bold: true, color: "0066A4", size: 24 })],
+        })] }),
+        new TableCell({ width: { size: 7600, type: WidthType.DXA }, children: [new Paragraph({
+          alignment: AlignmentType.RIGHT,
+          children: [new TextRun({ text: "MANUAL DE OPERAÇÃO E MANUTENÇÃO", bold: true, color: "123B53", size: 16 })],
+        })] }),
+      ] })],
+    });
+    const nome = r.identificacao.nome.trim();
     secoes.push({
-      properties: { page: { size: { width: 11906, height: 16838, orientation: PageOrientation.PORTRAIT }, margin: { top: 1200, bottom: 1100, left: 1200, right: 1200 } } },
-      headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, border: { bottom: { color: "2CA9C8", space: 6, style: BorderStyle.SINGLE, size: 8 } }, children: [new TextRun({ text: "MANUAL DE OPERAÇÃO E MANUTENÇÃO", color: "003B58", bold: true, size: 16 })] })] }) },
-      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: "Página ", size: 16 }), new TextRun({ children: [PageNumber.CURRENT], size: 16 })] })] }) },
-      children: conteudo,
+      properties: { page: { size: { width: 11906, height: 16838, orientation: PageOrientation.PORTRAIT }, margin: { top: 1460, bottom: 1000, left: 1190, right: 1190, header: 350, footer: 420 } } },
+      headers: { default: new Header({ children: [cabecalho, new Paragraph({
+        border: { bottom: { color: "35B9CF", space: 5, style: BorderStyle.SINGLE, size: 8 } },
+        spacing: { after: 0 }, children: [],
+      })] }) },
+      footers: { default: new Footer({ children: [new Paragraph({
+        border: { top: { color: "DBE7ED", space: 5, style: BorderStyle.SINGLE, size: 5 } },
+        alignment: AlignmentType.RIGHT,
+        children: [
+          new TextRun({ text: [r.identificacao.codigo.trim(), nome, r.identificacao.revisao.trim() ? `Rev. ${r.identificacao.revisao.trim()}` : ""].filter(Boolean).join(" · ") + "     ", size: 15, color: "526B79" }),
+          new TextRun({ text: "Página ", size: 15, color: "526B79" }),
+          new TextRun({ children: [PageNumber.CURRENT], size: 15, color: "526B79" }),
+          new TextRun({ text: " de ", size: 15, color: "526B79" }),
+          new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 15, color: "526B79" }),
+        ],
+      })] }) },
+      children: blocos,
     });
     blocos = [];
     paginasSecaoPdf = null;
     orientacaoSecaoPdf = null;
+  };
+  const fecharCapa = () => {
+    const pagina = blocos;
+    blocos = [];
+    secoes.push({
+      properties: { page: { size: { width: 11906, height: 16838, orientation: PageOrientation.PORTRAIT }, margin: { top: 900, bottom: 900, left: 1150, right: 1150 } } },
+      headers: { default: new Header({ children: [new Paragraph("")] }) },
+      footers: { default: new Footer({ children: [new Paragraph("")] }) },
+      children: pagina,
+    });
   };
   const imagensNecessarias = [
     ...COMPONENTES_SEGURANCA.filter(c => r.componentes.includes(c.id)).map(c => IMAGENS_CATALOGO[c.id]),
@@ -92,32 +133,90 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     ...CATALOGO_INTERFACE.filter(c => r.interfaceOperacaoSelecionados.includes(c.id)).map(c=>c.imagem),
     ...(r.possuiTorreLuminosa ? [TORRE_LUMINOSA.imagem] : []),
     "/ilustracoes/suspensao-olhal.png", "/ilustracoes/uso-empilhadeira.png",
+    "/identidade/marca-weg.png",
+    "/identidade/aviso-perigo.png", "/identidade/aviso-atencao.png",
+    "/identidade/aviso-seguranca.png", "/identidade/aviso-nota.png",
   ];
   const imagensPadrao = new Map<string, Imagem>();
   await Promise.all([...new Set(imagensNecessarias)].map(async caminho => {
     imagensPadrao.set(caminho, await carregarImagemPadrao(caminho));
   }));
   let numeroFigura = 0;
+  /** Destaca avisos sem excluir nem reescrever o texto técnico do formulário. */
+  const aviso = (tipo: string, mensagem: string) => {
+    const tipos: Record<string, { cor: string; fundo: string; icone: string }> = {
+      "PERIGO!": { cor: "A92C2C", fundo: "FFF3F2", icone: "/identidade/aviso-perigo.png" },
+      "ATENÇÃO!": { cor: "936400", fundo: "FFFBED", icone: "/identidade/aviso-atencao.png" },
+      "SEGURANÇA!": { cor: "13704E", fundo: "EFF8F1", icone: "/identidade/aviso-seguranca.png" },
+      "NOTA!": { cor: "245675", fundo: "F1F7FB", icone: "/identidade/aviso-nota.png" },
+    };
+    const estilo = tipos[tipo] ?? tipos["NOTA!"];
+    const imagem = imagensPadrao.get(estilo.icone);
+    const escalaIcone = imagem ? Math.min(44 / Math.max(1, imagem.largura), 41 / Math.max(1, imagem.altura)) : 1;
+    blocos.push(new Table({ width: { size: 9500, type: WidthType.DXA },
+      borders: {
+        top: { style: BorderStyle.SINGLE, size: 5, color: estilo.cor },
+        bottom: { style: BorderStyle.SINGLE, size: 5, color: estilo.cor },
+        left: { style: BorderStyle.SINGLE, size: 5, color: estilo.cor },
+        right: { style: BorderStyle.SINGLE, size: 5, color: estilo.cor },
+        insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE },
+      },
+      rows: [new TableRow({ children: [
+        new TableCell({ shading: { fill: estilo.fundo }, width: { size: 1000, type: WidthType.DXA },
+          margins: { top: 110, bottom: 110, left: 120, right: 60 },
+          children: [new Paragraph({ alignment: AlignmentType.CENTER, children: imagem
+            ? [new ImageRun({ data: bytesDaImagem(imagem), type: "png", transformation: { width: Math.round(imagem.largura * escalaIcone), height: Math.round(imagem.altura * escalaIcone) } })]
+            : [new TextRun({ text: "!", color: estilo.cor, bold: true, size: 30 })] })],
+        }),
+        new TableCell({ shading: { fill: estilo.fundo }, width: { size: 8500, type: WidthType.DXA },
+          margins: { top: 120, bottom: 120, left: 90, right: 120 },
+          children: [
+            new Paragraph({ children: [new TextRun({ text: tipo, bold: true, color: estilo.cor, size: 19 })], spacing: { after: 60 } }),
+            ...mensagem.split(/\n+/).filter(Boolean).map(linha => new Paragraph({
+              children: [new TextRun({ text: linha.trim(), size: 19 })], spacing: { after: 35 },
+            })),
+          ],
+        }),
+      ] })],
+    }));
+    blocos.push(new Paragraph({ spacing: { after: 110 }, children: [] }));
+  };
   const texto = (valor: string) => {
     for (const trecho of valor.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)) {
-      const linhas = trecho.split("\n").map(s=>s.trim()).filter(Boolean);
-      // Mantém os passos numerados e itens com travessão como parágrafos separados no Word.
-      const textoEmLista = linhas.length > 1 && linhas.every(l=>/^(?:[-•]\s+|\d+[).]\s+)/.test(l));
-      if (textoEmLista) {
-        linhas.forEach(linha=>blocos.push(new Paragraph({ text: linha, indent: { left: 420 }, spacing: { after: 90 } })));
+      const avisoEncontrado = trecho.match(/^(PERIGO!|ATENÇÃO!|SEGURANÇA!|NOTA!)\s*([\s\S]*)$/i);
+      if (avisoEncontrado) {
+        aviso(avisoEncontrado[1].toUpperCase(), avisoEncontrado[2].trim());
+        continue;
+      }
+      const linhas = trecho.split("\n").map(s => s.trim()).filter(Boolean);
+      const lista = linhas.every(l => /^(?:[-•]\s+|\d+[).]\s+)/.test(l));
+      if (lista) {
+        for (const linha of linhas) blocos.push(new Paragraph({
+          text: linha, indent: { left: 430, hanging: 160 }, spacing: { after: 85 },
+        }));
       } else {
-        blocos.push(new Paragraph({ text: linhas.join(" "), spacing: { after: 160 }, alignment: AlignmentType.JUSTIFIED }));
+        blocos.push(new Paragraph({ text: linhas.join(" "), alignment: AlignmentType.JUSTIFIED,
+          spacing: { after: 145, line: 290 } }));
       }
     }
   };
   const tabelaDados = (dados: Array<[string, string]>) => {
-    blocos.push(new Table({ width: { size: 9300, type: WidthType.DXA },
-      rows: dados.map(([nome, valor]) => new TableRow({ children: [
-        new TableCell({ width: { size: 3400, type: WidthType.DXA }, children: [new Paragraph({ children: [new TextRun({ text: nome, bold: true })] })] }),
-        new TableCell({ width: { size: 5900, type: WidthType.DXA }, children: [new Paragraph({ text: valor.trim() || "Não informado" })] }),
+    const linhas = dados.filter(([campo]) => Boolean(campo.trim()));
+    blocos.push(new Table({ width: { size: 9500, type: WidthType.DXA },
+      rows: linhas.map(([nome, valor], i) => new TableRow({ children: [
+        new TableCell({ width: { size: 3600, type: WidthType.DXA },
+          shading: { fill: i % 2 ? "E9F2F7" : "DFEDF4" },
+          margins: { top: 85, bottom: 85, left: 120, right: 100 },
+          children: [new Paragraph({ children: [new TextRun({ text: nome, bold: true, color: "124661", size: 19 })] })],
+        }),
+        new TableCell({ width: { size: 5900, type: WidthType.DXA },
+          shading: { fill: i % 2 ? "FAFCFD" : "FFFFFF" },
+          margins: { top: 85, bottom: 85, left: 100, right: 100 },
+          children: [new Paragraph({ children: [new TextRun({ text: valor.trim() || "Não informado", size: 19 })] })],
+        }),
       ] })),
     }));
-    blocos.push(new Paragraph({ text: "", spacing: { after: 120 } }));
+    blocos.push(new Paragraph({ spacing: { after: 100 }, children: [] }));
   };
   /** Imagem e descrição no mesmo bloco, sem numeração de figura, como no catálogo-base. */
   const componenteComImagem = (titulo: string, descricao: string, imagem: Imagem | null | undefined) => {
@@ -128,51 +227,53 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     }
     const wOrig = Math.max(1, imagem.largura);
     const hOrig = Math.max(1, imagem.altura);
-    const escala = Math.min(123 / wOrig, 112 / hOrig, 1);
+    const escala = Math.min(150 / wOrig, 130 / hOrig, 1);
     const w = Math.max(1, Math.round(wOrig * escala));
     const h = Math.max(1, Math.round(hOrig * escala));
-    blocos.push(new Table({ width: { size: 9200, type: WidthType.DXA }, rows: [new TableRow({ children: [
-      new TableCell({ width: { size: 2400, type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: bytesDaImagem(imagem), type: imagem.dados.startsWith("data:image/png") ? "png" : "jpg", transformation: { width: w, height: h } })] })] }),
-      new TableCell({ width: { size: 6800, type: WidthType.DXA }, children:
-        (descricao || "Descrição pendente").split("\n").filter(Boolean).map(parte=>new Paragraph({ text: parte, alignment: AlignmentType.JUSTIFIED, spacing:{after:70} })) }),
-    ] })] }));
-    blocos.push(new Paragraph({ text: "", spacing: { after: 85 } }));
-  };
-  const tabelaTresColunas = (cabecalhos: [string,string,string], linhas: Array<[string,string,string]>) => {
-    if (!linhas.length) return;
-    const celula = (conteudo: string, cabecalho = false) => new TableCell({
-      shading: cabecalho ? { fill: "E9F5F9" } : undefined,
-      children: [new Paragraph({ children: [new TextRun({ text: conteudo.trim() || "—", bold: cabecalho })] })],
-    });
-    blocos.push(new Table({ width: { size: 9300, type: WidthType.DXA },
-      rows: [new TableRow({ children: cabecalhos.map(c=>celula(c,true)) }),
-        ...linhas.map(linha=>new TableRow({ children: linha.map(c=>celula(c)) }))],
+    blocos.push(new Table({ width: { size: 9500, type: WidthType.DXA },
+      borders: {
+        top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE },
+        left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE },
+        insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE },
+      },
+      rows: [new TableRow({ children: [
+        new TableCell({ width: { size: 2350, type: WidthType.DXA }, margins: { top: 100, bottom: 100, left: 90, right: 150 },
+          children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({
+            data: bytesDaImagem(imagem), type: imagem.dados.startsWith("data:image/png") ? "png" : "jpg",
+            transformation: { width: w, height: h }, altText: { title: titulo, description: titulo, name: titulo },
+          })] })],
+        }),
+        new TableCell({ width: { size: 7150, type: WidthType.DXA }, margins: { top: 100, bottom: 100, left: 180, right: 90 },
+          children: (descricao || "Descrição pendente").split("\n").filter(Boolean).map(parte=>new Paragraph({
+            text: parte, alignment: AlignmentType.JUSTIFIED, spacing: { after: 70 },
+          })),
+        }),
+      ] })],
     }));
-    blocos.push(new Paragraph({ text: "", spacing: { after: 120 } }));
+    blocos.push(new Paragraph({ spacing: { after: 95 }, children: [] }));
   };
-  const tabelaNormas = (linhas: Array<[string,string]>) => {
-    const celula=(v:string,cabecalho=false)=>new TableCell({
-      shading:cabecalho?{fill:"E8F4F8"}:undefined,
-      children:[new Paragraph({children:[new TextRun({text:v.trim() || "—",bold:cabecalho})]})],
+  const tabelaPadronizada = (cabecalhos: string[], linhas: string[][], larguras?: number[]) => {
+    const colunas = cabecalhos.length;
+    const tamanhos = larguras ?? Array.from({ length: colunas }, () => Math.floor(9500 / Math.max(1,colunas)));
+    const celula = (conteudo: string, cabecalho = false, index = 0, coluna = 0) => new TableCell({
+      width: { size: tamanhos[coluna], type: WidthType.DXA },
+      shading: { fill: cabecalho ? "D9EDF5" : index % 2 ? "F3F8FB" : "FFFFFF" },
+      margins: { top: 90, bottom: 90, left: 105, right: 105 },
+      children: [new Paragraph({ children: [new TextRun({
+        text: conteudo.trim() || "—", bold: cabecalho, color: cabecalho ? "003B58" : "263B48", size: 18,
+      })] })],
     });
-    blocos.push(new Table({width:{size:9300,type:WidthType.DXA},rows:[
-      new TableRow({children:[celula("Norma / referência",true),celula("Descrição",true)]}),
-      ...linhas.map(l=>new TableRow({children:[celula(l[0]),celula(l[1])] })),
-    ]}));
-    blocos.push(new Paragraph({text:"",spacing:{after:140}}));
+    blocos.push(new Table({ width: { size: 9500, type: WidthType.DXA },
+      rows: [new TableRow({ tableHeader: true, children: cabecalhos.map((c,j) => celula(c, true, 0, j)) }),
+        ...linhas.map((linha, i) => new TableRow({ children: cabecalhos.map((_, j) => celula(linha[j] ?? "", false, i, j)) }))],
+    }));
+    blocos.push(new Paragraph({ spacing: { after: 130 }, children: [] }));
   };
-  /** Tabela de problemas: modelo de duas colunas, mesmo padrão de Normas. */
-  const tabelaProblemas = (linhas: Array<[string,string]>) => {
-    const celula = (valor:string, cabecalho=false) => new TableCell({
-      shading: cabecalho ? {fill:"E8F4F8"} : undefined,
-      children:[new Paragraph({children:[new TextRun({text:valor.trim()||"—",bold:cabecalho})]})],
-    });
-    blocos.push(new Table({width:{size:9300,type:WidthType.DXA},rows:[
-      new TableRow({children:[celula("Problema",true),celula("Causa",true)]}),
-      ...linhas.map(par=>new TableRow({children:[celula(par[0]),celula(par[1])]})),
-    ]}));
-    blocos.push(new Paragraph({text:"",spacing:{after:140}}));
-  };
+  const tabelaTresColunas = (cabecalhos: string[], linhas: string[][]) => tabelaPadronizada(cabecalhos, linhas,
+    cabecalhos[1]?.includes("Atividade") ? [2400, 4800, 2300] : [2550, 2350, 4600]);
+  const tabelaNormas = (linhas: Array<[string,string]>) => tabelaPadronizada(["Norma / referência", "Descrição"], linhas, [3250, 6250]);
+  /** Tabela de problemas com cabeçalho visível e linhas alternadas. */
+  const tabelaProblemas = (linhas: Array<[string,string]>) => tabelaPadronizada(["Problema", "Causa"], linhas, [3450, 6050]);
   /**
    * Uma folha A4 do PDF corresponde a uma página A4 no Word.
    * Ao invés de comprimir a figura na área de texto do manual, trocamos a seção
@@ -233,22 +334,41 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     paginasSecaoPdf!.push(imagemParagrafo);
   };
   const tabelaResponsabilidades = () => {
-    const cabecalho = ["Parte envolvida",...COLUNAS_RESPONSABILIDADES];
-    const status = (v: string) => v === "habilitado" ? "✓" : v === "nao-habilitado" ? "✕" : "●";
-    const celula = (valor: string, destaque = false) => new TableCell({
-      shading: destaque ? { fill: "E8F4F8" } : undefined,
-      children: [new Paragraph({ text: valor, alignment: AlignmentType.CENTER })],
+    const cabecalho = ["Parte envolvida", ...COLUNAS_RESPONSABILIDADES];
+    const celula = (valor: string, header = false, i = 0) => new TableCell({
+      shading: { fill: header ? "D9EDF5" : i % 2 ? "F3F8FB" : "FFFFFF" },
+      margins: { top: 75, bottom: 75, left: 35, right: 35 },
+      children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({
+        text: valor === "habilitado" ? "✓" : valor === "nao-habilitado" ? "✕" : valor === "responsavel" ? "●" : valor,
+        bold: header || ["habilitado", "nao-habilitado", "responsavel"].includes(valor),
+        color: valor === "habilitado" ? "2C8B56" : valor === "nao-habilitado" ? "C97718" : valor === "responsavel" ? "003B58" : "263B48",
+        size: header ? 14 : 16,
+      })] })],
     });
-    blocos.push(new Table({ width: {size:9300,type:WidthType.DXA}, rows: [
-      new TableRow({ children: cabecalho.map(v=>celula(v,true)) }),
-      ...RESPONSABILIDADES_PADRAO.map(linha=>new TableRow({children:[celula(linha.parte),...linha.situacoes.map(v=>celula(status(v)))]})),
+    blocos.push(new Table({ width: { size: 9500, type: WidthType.DXA }, rows: [
+      new TableRow({ tableHeader: true, children: cabecalho.map(v => celula(v, true)) }),
+      ...RESPONSABILIDADES_PADRAO.map((linha,i) => new TableRow({ children: [celula(linha.parte,false,i), ...linha.situacoes.map(v=>celula(v,false,i))] })),
     ] }));
-    blocos.push(new Paragraph({ text: "✓ Habilitado para a função.  ✕ Não habilitado para a função.  ● Responsável em garantir os procedimentos seguros.", spacing:{before:100,after:180} }));
+    blocos.push(new Paragraph({ spacing: { before: 95, after: 180 },
+      children: [new TextRun({ text: "✓ Habilitado   ", color: "2C8B56", size: 17 }), new TextRun({ text: "✕ Não habilitado   ", color: "C97718", size: 17 }), new TextRun({ text: "● Responsável pelos procedimentos seguros", color: "003B58", size: 17 })],
+    }));
   };
-  const titulo1 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_1, spacing: { before: 300, after: 180 } }));
-  const titulo2 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
-  const titulo3 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_3, spacing: { before: 180, after: 80 } }));
-  const titulo4 = (valor: string) => blocos.push(new Paragraph({ text: valor, heading: HeadingLevel.HEADING_4, spacing: { before: 130, after: 70 } }));
+  const titulo1 = (valor: string) => blocos.push(new Paragraph({
+    text: valor, heading: HeadingLevel.HEADING_1, pageBreakBefore: true,
+    keepNext: true, spacing: { before: 200, after: 220 },
+  }));
+  const titulo2 = (valor: string) => blocos.push(new Paragraph({
+    text: valor, heading: HeadingLevel.HEADING_2, keepNext: true,
+    spacing: { before: 240, after: 120 },
+  }));
+  const titulo3 = (valor: string) => blocos.push(new Paragraph({
+    text: valor, heading: HeadingLevel.HEADING_3, keepNext: true,
+    spacing: { before: 180, after: 95 },
+  }));
+  const titulo4 = (valor: string) => blocos.push(new Paragraph({
+    text: valor, heading: HeadingLevel.HEADING_4, keepNext: true,
+    spacing: { before: 140, after: 75 },
+  }));
   const fabricanteParaTabela = (dados:DadosFabricante) => {
     tabelaDados([
       ["Fabricante",dados.nome],["Endereço",dados.endereco], ["Bairro",dados.bairro],
@@ -257,19 +377,28 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       ["Registro CREA",dados.registroCrea],["Telefone",dados.telefone],["Site",dados.site],
     ]);
   };
-  const figura = (imagem: Imagem | null, descricao: string, larguraMax = 470) => {
+  const figura = (imagem: Imagem | null | undefined, descricao: string, larguraMax = 575, alturaMax = 445) => {
     if (!imagem) return;
+    numeroFigura += 1;
     const largura = Math.max(1, imagem.largura);
     const altura = Math.max(1, imagem.altura);
-    const escala = Math.min(larguraMax / largura, 310 / altura, 1);
+    // Dimensionamento proporcional: fotos comuns crescem mais, ícones pequenos não são ampliados.
+    const escala = Math.min(larguraMax / largura, alturaMax / altura, 1);
     const w = Math.max(1, Math.round(largura * escala));
     const h = Math.max(1, Math.round(altura * escala));
     const formato = imagem.dados.startsWith("data:image/png") ? "png" : "jpg";
-    blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new ImageRun({ data: bytesDaImagem(imagem), type: formato, transformation: { width: w, height: h } })] }));
-    numeroFigura += 1;
-    blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 180 }, children: [new TextRun({ text: `Figura ${numeroFigura} - ${descricao}`, italics: true, size: 18 })] }));
+    blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true,
+      spacing: { before: 115, after: 60 },
+      children: [new ImageRun({ data: bytesDaImagem(imagem), type: formato,
+        transformation: { width: w, height: h },
+        altText: { title: descricao, description: descricao, name: `Figura ${numeroFigura}` },
+      })],
+    }));
+    blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, style: "LegendaFigura",
+      spacing: { after: 175 },
+      children: [new TextRun({ text: `Figura ${numeroFigura} – ${descricao}`, italics: true, color: "435969", size: 18 })],
+    }));
   };
-
   const urlValida = (url: string): boolean => {
     try { return ["http:", "https:"].includes(new URL(url).protocol); } catch { return false; }
   };
@@ -281,22 +410,54 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     return { id: crypto.randomUUID(), nome: "qr-code.png", dados, largura: 250, altura: 250 };
   };
 
-  // Capa e identificação: conteúdo demonstrativo; identidade gráfica será refinada.
-  blocos.push(new Paragraph({ text: "MANUAL DE OPERAÇÃO E MANUTENÇÃO", alignment: AlignmentType.CENTER, spacing: { before: 1100, after: 500 } }));
-  blocos.push(new Paragraph({ text: r.identificacao.nome || "MÁQUINA NÃO IDENTIFICADA", alignment: AlignmentType.CENTER, heading: HeadingLevel.TITLE, spacing: { after: 350 } }));
-  blocos.push(new Paragraph({ text: r.identificacao.codigo || r.identificacao.patrimonio, alignment: AlignmentType.CENTER, spacing: { after: 400 } }));
-  figura(r.fotoCapa, "Vista geral da máquina", 460);
-  blocos.push(new Paragraph({ text: "VERSÃO DE DESENVOLVIMENTO — conteúdo técnico parcial, sujeito a revisão", alignment: AlignmentType.CENTER, spacing: { before: 500 } }));
-  blocos.push(new Paragraph({ text: "IDENTIFICAÇÃO DO EQUIPAMENTO", heading: HeadingLevel.HEADING_1, pageBreakBefore: true }));
+  // Capa A4 própria; não recebe o cabeçalho/rodapé das páginas internas.
+  const logoCapa = imagensPadrao.get("/identidade/marca-weg.png");
+  if (logoCapa) blocos.push(new Paragraph({ alignment: AlignmentType.RIGHT,
+    spacing: { before: 150, after: 920 },
+    children: [new ImageRun({ data: bytesDaImagem(logoCapa), type: "png", transformation: { width: 132, height: 92 } })],
+  }));
+  blocos.push(new Paragraph({ alignment: AlignmentType.LEFT,
+    spacing: { before: 540, after: 190 },
+    children: [new TextRun({ text: "MANUAL DE OPERAÇÃO E MANUTENÇÃO", bold: true, color: "003B58", size: 32 })],
+  }));
+  blocos.push(new Paragraph({ alignment: AlignmentType.LEFT, spacing: { after: 200 },
+    border: { bottom: { color: "2CA9C8", size: 18, style: BorderStyle.SINGLE, space: 12 } },
+    children: [new TextRun({ text: (r.identificacao.nome || "MÁQUINA NÃO IDENTIFICADA").toUpperCase(), bold: true, color: "005B8C", size: 34 })],
+  }));
+  const codigoCapa = [r.identificacao.codigo, r.identificacao.patrimonio ? `Patrimônio ${r.identificacao.patrimonio}` : ""].filter(Boolean).join("  ·  ");
+  if (codigoCapa) blocos.push(new Paragraph({ spacing: { after: 310 }, children: [
+    new TextRun({ text: codigoCapa, color: "264A62", size: 21 }),
+  ] }));
+  // Foto principal da capa não entra na sequência de legendas das figuras técnicas.
+  if (r.fotoCapa) {
+    const img = r.fotoCapa;
+    const escala = Math.min(575 / Math.max(1,img.largura), 365 / Math.max(1,img.altura), 1);
+    blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 250, after: 260 },
+      children: [new ImageRun({ data: bytesDaImagem(img), type: img.dados.startsWith("data:image/png") ? "png" : "jpg",
+        transformation: { width: Math.max(1,Math.round(img.largura*escala)), height: Math.max(1,Math.round(img.altura*escala)) },
+        altText: { title: "Fotografia da máquina", description: "Fotografia de apresentação da máquina", name: "Capa" },
+      })],
+    }));
+  }
+  blocos.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 245, after: 100 },
+    children: [new TextRun({ text: [r.identificacao.modelo ? `Modelo: ${r.identificacao.modelo}` : "", r.identificacao.revisao ? `Revisão: ${r.identificacao.revisao}` : "", r.identificacao.data ? `Data: ${r.identificacao.data}` : ""].filter(Boolean).join("  •  "), color: "003B58", size: 18 })],
+  }));
+  fecharCapa();
+
+  // A identificação precede o sumário, mas não é um dos 17 capítulos numerados.
+  blocos.push(new Paragraph({ spacing: { before: 230, after: 250 },
+    children: [new TextRun({ text: "IDENTIFICAÇÃO DO EQUIPAMENTO", bold: true, color: "003B58", size: 26 })],
+  }));
   const ids: Array<[string, string]> = [
     ["Nome técnico", r.identificacao.nome], ["Código", r.identificacao.codigo], ["Fabricante", r.dadosFabricanteWeg.nome + (r.incluirOutroFabricante ? ` / ${r.dadosOutroFabricante.nome || "Outro fabricante"}` : "")],
     ["Modelo", r.identificacao.modelo], ["Número(s) de série", r.identificacao.serie], ["Patrimônio(s)", r.identificacao.patrimonio],
     ["Revisão", r.identificacao.revisao], ["Data", r.identificacao.data], ["Idioma", r.identificacao.idioma],
   ];
-  ids.forEach(([campo, valor]) => blocos.push(new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: `${campo}: `, bold: true }), new TextRun(valor || "—")] })));
-  blocos.push(new Paragraph({ text: "SUMÁRIO", heading: HeadingLevel.TITLE, pageBreakBefore: true }));
+  tabelaDados(ids);
+  blocos.push(new Paragraph({ text: "SUMÁRIO", heading: HeadingLevel.TITLE, pageBreakBefore: true,
+    keepNext: true, spacing: { before: 130, after: 180 } }));
   blocos.push(new TableOfContents("Sumário", { hyperlink: true, headingStyleRange: "1-4" }));
-  blocos.push(new Paragraph({ text: "Caso os números de páginas não apareçam, abra o arquivo no Word e utilize Referências → Atualizar Sumário.", spacing: { before: 150 } }));
+  blocos.push(new Paragraph({ children: [new TextRun({ text: "Atualize o sumário no Microsoft Word caso os números de página ainda não sejam exibidos: Referências → Atualizar Sumário.", color: "697D88", italics: true, size: 16 })], spacing: { before: 150 } }));
 
   const geralNumerada = await fotoComPontos(r);
   for (let n = 1; n <= CAPITULOS.length; n++) {
@@ -358,7 +519,7 @@ export async function exportarWord(r: Rascunho): Promise<void> {
       texto(textoDaSecao(r,"1.15"));
       if(r.fotoFluxogramaSeguranca) {
         titulo2("1.16 Fluxograma de operação do sistema de segurança");
-        figura(r.fotoFluxogramaSeguranca,"Fluxograma do sistema de segurança da máquina");
+        figura(r.fotoFluxogramaSeguranca,"Fluxograma do sistema de segurança da máquina",575,660);
       }
     }
     if (n === 2) {
@@ -578,10 +739,7 @@ export async function exportarWord(r: Rascunho): Promise<void> {
     }
     if (n === 16) {
       texto(INTRO_MANUTENCAO);
-      blocos.push(new Table({width:{size:9300,type:WidthType.DXA},rows:[new TableRow({children:[
-        new TableCell({shading:{fill:"FFF3E5"},children:[new Paragraph({children:[new TextRun({text:"PERIGO!",bold:true,color:"A52323"})],spacing:{after:80}}),new Paragraph({text:AVISO_MANUTENCAO})]}),
-      ]})]}));
-      blocos.push(new Paragraph({text:"",spacing:{after:130}}));
+      aviso("PERIGO!", AVISO_MANUTENCAO);
       titulo2("16.1 Manutenção periódica");
       if(["texto","ambos"].includes(r.manutencaoModo) && r.manutencaoDescricao.trim()) texto(r.manutencaoDescricao);
       if(["pdf","ambos"].includes(r.manutencaoModo)) {
@@ -663,10 +821,30 @@ export async function exportarWord(r: Rascunho): Promise<void> {
   // Retoma automaticamente o A4 vertical quando o conteúdo do manual continua.
   novaSecaoNormal();
   const documento = new Document({
-    creator: "Gerador de Manuais - protótipo",
-    title: "Manual de Operação e Manutenção",
-    description: "Protótipo de geração de manuais técnicos editáveis",
-    styles: { default: { document: { run: { font: "Arial", size: 21 }, paragraph: { spacing: { line: 300 } } } } },
+    creator: "Manual de Máquinas — Adequação de Máquinas",
+    title: `Manual de Operação e Manutenção — ${r.identificacao.nome || "Máquina"}`,
+    description: "Manual técnico editável com capítulos dinâmicos, figuras, tabelas, avisos e anexos",
+    features: { updateFields: true },
+    styles: {
+      default: { document: { run: { font: "Arial", size: 20, color: "273C49" }, paragraph: { spacing: { line: 280, after: 130 } } } },
+      paragraphStyles: [
+        { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true,
+          run: { font: "Arial", bold: true, color: "003B58", size: 27 },
+          paragraph: { spacing: { before: 250, after: 190 }, keepNext: true, outlineLevel: 0 } },
+        { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true,
+          run: { font: "Arial", bold: true, color: "005D83", size: 22 },
+          paragraph: { spacing: { before: 220, after: 105 }, keepNext: true, outlineLevel: 1 } },
+        { id: "Heading3", name: "Heading 3", basedOn: "Normal", next: "Normal", quickFormat: true,
+          run: { font: "Arial", bold: true, color: "0E5E7D", size: 20 },
+          paragraph: { spacing: { before: 180, after: 90 }, keepNext: true, outlineLevel: 2 } },
+        { id: "Heading4", name: "Heading 4", basedOn: "Normal", next: "Normal", quickFormat: true,
+          run: { font: "Arial", bold: true, color: "285A71", size: 19 },
+          paragraph: { spacing: { before: 140, after: 75 }, keepNext: true, outlineLevel: 3 } },
+        { id: "LegendaFigura", name: "Legenda de figura", basedOn: "Normal", next: "Normal",
+          run: { font: "Arial", italic: true, color: "536674", size: 18 },
+          paragraph: { spacing: { before: 70, after: 180 }, alignment: AlignmentType.CENTER } },
+      ],
+    },
     sections: secoes,
   });
   const arquivo = await Packer.toBlob(documento);
