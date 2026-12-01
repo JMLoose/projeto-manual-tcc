@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { progressoFormulario, type EstadoEtapa } from "@/lib/progresso-formulario";
 import CampoImagem, { lerImagem } from "@/components/CampoImagem";
 import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "@/lib/catalogo";
@@ -577,7 +578,7 @@ export default function Home() {
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="app-brand"><div className="brand-symbol">M</div><div><strong>Manual de Máquinas</strong><span>Gerador de documentação</span></div></div>
+      <div className="app-brand"><Image className="app-logo" src="/identidade/marca-weg-branca.png" alt="WEG" width={43} height={30} priority /><div><strong>Manual de Máquinas</strong><span>Adequação de Máquinas</span></div></div>
       <div className="nav-home"><Link href="/" onClick={e=>{if(!window.confirm("Voltar ao menu? Salve as alterações recentes no banco antes de sair.")) e.preventDefault();}}>← Menu inicial</Link></div>
       <div className="sidebar-title">PROGRESSO DO MANUAL</div>
       <div className="progress-summary">
@@ -607,7 +608,7 @@ export default function Home() {
     <main className="main-content">
       <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><div className="current-progress"><span className={`nav-status status-${todasEtapas[pagina].estado}`}>{rotulosEstado[todasEtapas[pagina].estado]}</span><small>{todasEtapas[pagina].detalhe}</small></div><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">{carregando ? "● Carregando..." : salvando ? "● Salvando..." : manualId ? "● Manual salvo no banco" : "● Novo manual"}</div></header>
 
-      <div className="notice"><span className="notice-icon">ⓘ</span><span><strong>Ajuste 5.</strong> <b>* Obrigatório</b> identifica os campos exigidos na geração, <b>Essencial</b> indica os itens usados no progresso, e <b>Texto padrão</b> indica dados pré-preenchidos e editáveis. Os indicadores são orientativos. Salve no PostgreSQL e faça backup em JSON antes de alterações importantes.</span></div>
+      <div className="notice"><span className="notice-icon">ⓘ</span><span><b>* Obrigatório</b>: campo exigido na geração. <b>Essencial</b>: considerado no progresso. <b>Texto padrão</b>: conteúdo já preenchido, que pode ser editado. Salve as alterações no banco antes de sair.</span></div>
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
