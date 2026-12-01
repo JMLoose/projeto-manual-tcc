@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 type Contexto = { params: Promise<{ id: string }> };
 const idValido = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
+// READ — Busca um manual específico pelo ID e recupera suas imagens
 export async function GET(_request: Request, ctx: Contexto) {
   const { id } = await ctx.params;
   if (!idValido(id)) return NextResponse.json({ erro: "ID inválido" }, { status: 400 });
@@ -20,6 +21,7 @@ export async function GET(_request: Request, ctx: Contexto) {
   } catch (e) { return NextResponse.json({ erro: mensagemSegura(e) }, { status: 500 }); }
 }
 
+// UPDATE — Atualiza os dados e as imagens de um manual existente
 export async function PUT(request: Request, ctx: Contexto) {
   const { id } = await ctx.params;
   if (!idValido(id)) return NextResponse.json({ erro: "ID inválido" }, { status: 400 });
@@ -40,6 +42,7 @@ export async function PUT(request: Request, ctx: Contexto) {
   } catch (e) { return NextResponse.json({ erro: mensagemSegura(e) }, { status: 500 }); }
 }
 
+// DELETE — Exclui o manual do PostgreSQL e apaga sua pasta de imagens
 export async function DELETE(_request: Request, ctx: Contexto) {
   const { id } = await ctx.params;
   if (!idValido(id)) return NextResponse.json({ erro: "ID inválido" }, { status: 400 });

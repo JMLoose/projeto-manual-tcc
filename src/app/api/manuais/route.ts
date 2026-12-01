@@ -8,6 +8,7 @@ import type { Prisma } from "@/generated/prisma/client";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// READ — Lista os manuais cadastrados no PostgreSQL
 export async function GET() {
   try {
     const manuais = await prisma.manual.findMany({
@@ -18,6 +19,7 @@ export async function GET() {
   } catch (e) { return NextResponse.json({ erro: mensagemSegura(e) }, { status: 500 }); }
 }
 
+// CREATE — Recebe o rascunho do frontend e cria um manual no banco
 export async function POST(request: Request) {
   try {
     if (Number(request.headers.get("content-length") || 0) > 250 * 1024 * 1024) {
@@ -25,9 +27,9 @@ export async function POST(request: Request) {
     }
     const rascunho = prepararEntrada((await request.json()).rascunho);
     const id = randomUUID();
-    const conteudo = await guardarImagens(id, rascunho);
+    const conteudo = await guardarImagens(id, rascunho); /*salva as imagens na pasta storage*/
     const manual = await prisma.manual.create({
-      data: { id, ...resumoManual(rascunho), conteudo: conteudo as Prisma.InputJsonValue },
+      data: { id, ...resumoManual(rascunho), conteudo: conteudo as Prisma.InputJsonValue },/*Prisma grava os dados no PostgreSQL */
       select: { id: true, atualizadoEm: true },
     });
     // Se sobrar algum arquivo de uma tentativa de salvar, a limpeza é segura após o commit.

@@ -1,3 +1,4 @@
+/*	Configura o Prisma Client para acessar o PostgreSQL */
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
