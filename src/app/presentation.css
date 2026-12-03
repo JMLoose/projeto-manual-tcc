@@ -243,3 +243,352 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   .app-shell .status-tag { align-self: flex-start; }
   .app-shell .card { padding: 16px 14px; }
 }
+
+/* --------------------------------------------------------------------------
+   Refino visual — formulário técnico corporativo (referência aprovada).
+   Estilos limitados ao formulário. Mantém os botões de ação NO RODAPÉ.
+   Nenhuma regra de formulário, persistência ou geração Word foi alterada.
+   -------------------------------------------------------------------------- */
+.app-shell { background: #eef2f5; }
+.app-shell .sidebar {
+  width: 320px;
+  min-width: 320px;
+  background: #0d3154;
+  color: #dce9f3;
+  border-right: 1px solid #183e60;
+  scrollbar-color: #57758e #0d3154;
+  scrollbar-width: thin;
+}
+.app-shell .app-brand {
+  padding: 17px 20px;
+  min-height: 72px;
+  border-bottom: 1px solid rgba(255,255,255,.10);
+}
+.app-shell .app-brand strong { font-size: 14px; color: #ffffff; }
+.app-shell .app-brand span { font-size: 11px; color: #a9c3d8; }
+.app-shell .app-logo { object-fit: contain; width: 55px; height: 36px; flex: 0 0 55px; }
+.app-shell .nav-home {
+  padding: 10px 20px;
+  border-bottom: 1px solid rgba(255,255,255,.09);
+  font-size: 11px;
+}
+.app-shell .nav-home a { color: #c8dbea; }
+.app-shell .sidebar-title {
+  padding: 14px 20px 7px;
+  color: #a1bbcf;
+  letter-spacing: .75px;
+  font-size: 10px;
+  font-weight: 750;
+}
+.app-shell .progress-summary {
+  margin: 0 20px 8px;
+  padding: 0 0 7px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+.app-shell .progress-highlight { display: flex; gap: 7px; align-items: baseline; }
+.app-shell .progress-highlight strong {
+  font-size: 29px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -.6px;
+  color: #fff;
+}
+.app-shell .progress-highlight span { color: #d3e1ed; font-size: 11px; }
+.app-shell .progress-track {
+  height: 6px;
+  margin: 10px 0 8px;
+  background: #2b5273;
+  border-radius: 2px;
+}
+.app-shell .progress-fill { background: #62ade8; border-radius: 2px; }
+.app-shell .progress-count { color: #b4cadb; font-size: 10px; line-height: 1.55; font-weight: 450; margin: 0; }
+.app-shell .sidebar nav {
+  padding: 0 0 8px;
+  gap: 0;
+}
+.app-shell .sidebar .nav-item {
+  width: 100%;
+  min-height: 30px;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 7px;
+  padding: 5px 20px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  color: #d4e3ef;
+  background: transparent;
+}
+.app-shell .sidebar .nav-item:hover { background: #1b4266; color: #fff; }
+.app-shell .sidebar .nav-item.nav-active {
+  background: #ffffff;
+  color: #143a5e;
+  border: 0;
+  font-weight: 700;
+}
+.app-shell .sidebar .nav-num {
+  width: auto;
+  font-size: 10px;
+  color: #8eaec7;
+  font-weight: 650;
+}
+.app-shell .sidebar .nav-active .nav-num { color: #416d91; }
+.app-shell .sidebar .nav-text {
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app-shell .sidebar .nav-item.nav-active .nav-text { font-weight: 700; }
+.app-shell .nav-state-group { display: inline-flex; align-items: center; justify-content: end; gap: 8px; min-width: 14px; }
+.app-shell .nav-current-state { white-space: nowrap; font-size: 10px; font-weight: 650; color: #8b6017; }
+/* Marcadores distintos por formato, além da cor; títulos acessíveis em JSX. */
+.app-shell .nav-indicator {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  vertical-align: middle;
+}
+.app-shell .nav-indicator.status-pendente { border-color: #ef9994; }
+.app-shell .nav-indicator.status-andamento {
+  border-color: #e7b247;
+  background: linear-gradient(to right, #e7b247 50%, transparent 50%);
+}
+.app-shell .nav-indicator.status-concluido { border-color: #51c18f; background: #51c18f; }
+.app-shell .nav-indicator.status-concluido::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 5px;
+  height: 7px;
+  border-right: 2px solid #0d3154;
+  border-bottom: 2px solid #0d3154;
+  transform: rotate(45deg);
+}
+.app-shell .nav-indicator.status-padrao { border-color: #7ab1e5; }
+.app-shell .nav-indicator.status-padrao::after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #7ab1e5;
+}
+.app-shell .nav-indicator.status-nao-aplica { border: none; border-radius: 0; }
+.app-shell .nav-indicator.status-nao-aplica::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 2px;
+  background: #a8c1d2;
+  top: 6px;
+  left: 2px;
+}
+.app-shell .sidebar-foot {
+  margin: auto 0 0;
+  padding: 10px 20px 12px;
+  border-top: 1px solid rgba(255,255,255,.12);
+  color: #8eaec6;
+  font-size: 9px;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+.app-shell .sidebar-foot strong { color: #bfd2e0; font-size: 9px; letter-spacing: .5px; }
+.app-shell .status-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; margin: 8px 0; }
+.app-shell .status-legend-item { color: #c7dae8; gap: 6px; font-size: 10px; white-space: nowrap; }
+.app-shell .sidebar .nav-item:focus-visible { outline: 2px solid #82c4f2; outline-offset: -2px; }
+
+/* Área de trabalho: título simples, legenda compacta e campos mais densos. */
+.app-shell .main-content {
+  padding: 0 32px 40px;
+  max-width: none;
+  margin: 0;
+  min-height: 100vh;
+}
+.app-shell .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 -32px 16px;
+  padding: 14px 32px 12px;
+  min-height: 76px;
+  border-bottom: 1px solid #d7e1e8;
+  background: #fff;
+  align-items: center;
+  gap: 16px;
+}
+.app-shell .breadcrumb { font-size: 10px; color: #667686; }
+.app-shell h1 { font-size: 21px; line-height: 1.3; margin: 4px 0 1px; color: #143a5e; letter-spacing: -.3px; }
+.app-shell .subtitle { font-size: 11px; color: #70808d; line-height: 1.3; margin: 3px 0 0; }
+.app-shell .current-progress { gap: 7px; margin: 4px 0 0; }
+.app-shell .current-progress small { font-size: 10px; color: #71818c; }
+.app-shell .current-progress .nav-status { margin: 0; padding: 1px 5px; border-radius: 2px; font-size: 9px; }
+.app-shell .status-tag { border: 1px solid #d7e1e8; border-radius: 3px; color: #40627a; background: #f8fafb; font-size: 10px; padding: 6px 8px; margin: 0; }
+.app-shell .notice {
+  border: none;
+  border-radius: 0;
+  border-left: none;
+  background: transparent;
+  padding: 0 0 12px;
+  margin-bottom: 5px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #65717c;
+}
+.app-shell .notice-icon { display: none; }
+.app-shell .notice b { color: #2c3d4d; font-weight: 700; }
+.app-shell .card {
+  background: #fff;
+  border: 1px solid #d9e1e8;
+  border-radius: 3px;
+  box-shadow: none;
+  padding: 17px 22px 20px;
+  margin-bottom: 14px;
+}
+.app-shell .card-heading {
+  margin: -17px -22px 17px;
+  padding: 14px 22px;
+  border-bottom: 1px solid #e2e8ed;
+  align-items: center;
+}
+.app-shell h3 { font-size: 13px; color: #163b5e; font-weight: 740; }
+.app-shell .pill { border-radius: 2px; padding: 3px 6px; font-size: 9px; background: #f6f8fa; }
+.app-shell .form-grid { column-gap: 18px; row-gap: 9px; }
+.app-shell .identification-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.app-shell .identification-grid > .field-full { grid-column: span 2; }
+.app-shell .field { min-width: 0; gap: 6px; margin-bottom: 4px; }
+.app-shell .field-label { font-size: 11px; font-weight: 690; color: #394c5a; }
+.app-shell .field input,
+.app-shell .field textarea,
+.app-shell .field select {
+  border-radius: 3px;
+  border-color: #cbd5dd;
+  padding: 9px 11px;
+  min-height: 39px;
+  font-size: 12px;
+  box-shadow: none;
+}
+.app-shell .field-help, .app-shell .helper { font-size: 10px; line-height: 1.5; }
+.app-shell .identification-grid .section-preview {
+  background: #f3f5f8;
+  border: 1px solid #dde4ea;
+  border-radius: 3px;
+  min-height: 39px;
+  max-height: none;
+  display: flex;
+  align-items: center;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.app-shell .identification-grid .section-preview p { margin: 0; }
+.app-shell .bottom-actions { border-radius: 3px; }
+
+/* Larguras intermediárias: manter campos legíveis. */
+@media (max-width: 1250px) {
+  .app-shell .sidebar { width: 292px; min-width: 292px; }
+  .app-shell .sidebar .nav-item { padding-left: 14px; padding-right: 14px; }
+  .app-shell .main-content { padding-left: 22px; padding-right: 22px; }
+  .app-shell .topbar { margin-left: -22px; margin-right: -22px; padding-left: 22px; padding-right: 22px; }
+  .app-shell .identification-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .identification-grid > .field-full { grid-column: 1 / -1; }
+}
+@media (max-width: 750px) {
+  .app-shell .sidebar { width: 100%; min-width: 0; height: auto; min-height: 0; position: relative; max-height: none; }
+  .app-shell .sidebar nav { display: grid; grid-template-columns: 1fr 1fr; max-height: 250px; overflow-y: auto; }
+  .app-shell .sidebar .nav-item { padding: 6px 10px; min-width: 0; }
+  .app-shell .sidebar .sidebar-title { display: block; padding: 9px 14px 5px; }
+  .app-shell .sidebar .sidebar-foot { display: none; }
+  .app-shell .progress-summary { margin: 0 14px 6px; }
+  .app-shell .main-content { padding: 0 16px 28px; }
+  .app-shell .topbar { position: static; margin: 0 -16px 14px; padding: 13px 16px; }
+  .app-shell .identification-grid { grid-template-columns: 1fr; }
+  .app-shell .identification-grid > .field-full { grid-column: 1 / -1; }
+  .app-shell .card { padding: 15px; }
+  .app-shell .card-heading { margin: -15px -15px 14px; padding: 12px 15px; }
+}
+@media (max-width: 460px) {
+  .app-shell .sidebar nav { grid-template-columns: 1fr; }
+  .app-shell .sidebar .nav-item { min-height: 32px; }
+}
+
+/* Subtópicos padronizados: recolhimento apenas nos capítulos que têm dados a preencher.
+   A edição é exibida somente quando o subtópico está aberto. */
+.app-shell .section-editor-recolhivel {
+  padding: 0;
+  margin: 7px 0;
+  background: #fff;
+  border: 1px solid #dbe3e9;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.app-shell .section-editor-recolhivel .section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 43px;
+  padding: 11px 14px;
+  border: 0;
+  background: #fff;
+  color: #173e5d;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.app-shell .section-editor-recolhivel .section-toggle:hover { background: #f4f7f9; }
+.app-shell .section-editor-recolhivel .section-toggle:focus-visible {
+  outline: 2px solid #448cba;
+  outline-offset: -2px;
+}
+.app-shell .section-toggle-chevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-right: 2px solid #5781a0;
+  border-bottom: 2px solid #5781a0;
+  transform: rotate(-45deg);
+  transition: transform .12s ease;
+}
+.app-shell .section-toggle[aria-expanded="true"] .section-toggle-chevron { transform: rotate(45deg); }
+.app-shell .section-toggle-title { font-size: 12px; font-weight: 700; line-height: 1.4; }
+.app-shell .section-toggle-body { border-top: 1px solid #e3e9ed; padding: 12px 14px 14px; }
+.app-shell .section-toggle-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+@media (max-width: 750px) {
+  .app-shell .section-toggle-actions { align-items: flex-start; flex-wrap: wrap; }
+}
+
+/* Bloco genérico "Conteúdo do modelo": recolhido quando o capítulo exige dados. */
+.app-shell .card-recolhivel .card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 44px);
+  min-height: 47px;
+  text-align: left;
+  cursor: pointer;
+  background: #fff;
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+  color: #173e5d;
+}
+.app-shell .card-recolhivel .card-toggle h3 { margin: 0; flex: 1; }
+.app-shell .card-recolhivel .card-toggle:hover { background: #f4f7f9; }
+.app-shell .card-recolhivel .card-toggle:focus-visible { outline: 2px solid #448cba; outline-offset: -2px; }
+.app-shell .card-recolhida { padding-bottom: 0; }
+.app-shell .card-recolhida .card-toggle { border-bottom: 0; margin-bottom: 0; }
+.app-shell .card-toggle[aria-expanded="true"] .section-toggle-chevron { transform: rotate(45deg); }

@@ -59,8 +59,15 @@ function EditorFabricantes({rascunho,mudar}: {rascunho:Rascunho;mudar:(x:Partial
   </>;
 }
 
-function Caixa({ titulo, children, nota }: { titulo: string; children: ReactNode; nota?: string }) {
-  return <section className="card"><div className="card-heading"><h3>{titulo}</h3>{nota && <span className="pill">{nota}</span>}</div>{children}</section>;
+function Caixa({ titulo, children, nota, recolhivel = false }: { titulo: string; children: ReactNode; nota?: string; recolhivel?: boolean }) {
+  const [expandida, setExpandida] = useState(!recolhivel);
+  return <section className={`card${recolhivel ? " card-recolhivel" : ""}${recolhivel && !expandida ? " card-recolhida" : ""}`}>
+    {recolhivel ? <button type="button" className="card-heading card-toggle" aria-expanded={expandida} onClick={() => setExpandida(!expandida)}>
+      <span className="section-toggle-chevron" aria-hidden="true" />
+      <h3>{titulo}</h3>{nota && <span className="pill">{nota}</span>}
+    </button> : <div className="card-heading"><h3>{titulo}</h3>{nota && <span className="pill">{nota}</span>}</div>}
+    {expandida && children}
+  </section>;
 }
 
 function Texto({ valor, alterar, descricao }: { valor: string; alterar: (v: string) => void; descricao?: string }) {
@@ -70,20 +77,42 @@ function Texto({ valor, alterar, descricao }: { valor: string; alterar: (v: stri
   </label>;
 }
 
-function TextoPadraoSecao({ numero, valor, alterar, restaurar }: {
+function TextoPadraoSecao({ numero, valor, alterar, restaurar, recolhivel = false }: {
   numero: string; valor: string; alterar: (novo: string) => void; restaurar: () => void;
+  recolhivel?: boolean;
 }) {
-  const [aberto, setAberto] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [expandido, setExpandido] = useState(!recolhivel);
   const secao = SECOES_TECNICAS[numero];
-  return <div className="section-editor">
-    <div className="section-editor-head"><h4>{numero === "13" ? "Orientações de limpeza" : `${numero} ${secao.titulo}`} <span className="fixed-mark">Texto padrão · editável</span></h4>
-      <button className="btn btn-secondary btn-small" onClick={()=>setAberto(!aberto)}>{aberto ? "Concluir edição" : "Editar texto"}</button></div>
-    {aberto ? <><Texto valor={valor} alterar={alterar} descricao="Texto padrão editável para esta máquina" />
-      <button className="text-button" onClick={restaurar}>↺ Restaurar texto original desta seção</button></>
-      : <div className="section-preview">{valor.split(/\n\s*\n/).filter(Boolean).map((par, i)=><p key={i}>{par}</p>)}</div>}
+  const titulo = numero === "13" ? "Orientações de limpeza" : `${numero} ${secao.titulo}`;
+  const texto = editando ? <>
+    <Texto valor={valor} alterar={alterar} descricao="Texto padrão editável para esta máquina" />
+    <button className="text-button" onClick={restaurar}>↺ Restaurar texto original desta seção</button>
+  </> : <div className="section-preview">{valor.split(/\n\s*\n/).filter(Boolean).map((par, i) => <p key={i}>{par}</p>)}</div>;
+
+  // Capítulos compostos apenas por texto padrão: mantém a visualização anterior.
+  if (!recolhivel) return <div className="section-editor">
+    <div className="section-editor-head"><h4>{titulo} <span className="fixed-mark">Texto padrão · editável</span></h4>
+      <button className="btn btn-secondary btn-small" onClick={() => setEditando(!editando)}>{editando ? "Concluir edição" : "Editar texto"}</button></div>
+    {texto}
+  </div>;
+
+  // Capítulos com campos preenchíveis: inicia recolhido, exibindo só número e título.
+  return <div className={`section-editor section-editor-recolhivel${expandido ? " section-editor-expandido" : ""}`}>
+    <button type="button" className="section-toggle" aria-expanded={expandido}
+      onClick={() => { setExpandido(!expandido); if (expandido) setEditando(false); }}>
+      <span className="section-toggle-chevron" aria-hidden="true" />
+      <span className="section-toggle-title">{titulo}</span>
+    </button>
+    {expandido && <div className="section-toggle-body">
+      <div className="section-toggle-actions">
+        <span className="fixed-mark">Texto padrão · editável</span>
+        <button className="btn btn-secondary btn-small" onClick={() => setEditando(!editando)}>{editando ? "Concluir edição" : "Editar texto"}</button>
+      </div>
+      {texto}
+    </div>}
   </div>;
 }
-
 
 /** Duas tabelas independentes do capítulo 15; o layout acompanha Normas e Limpeza. */
 function TabelaProblemas({titulo, introducao, itens, mudar}: {
@@ -582,25 +611,34 @@ export default function Home() {
       <div className="nav-home"><Link href="/" onClick={e=>{if(!window.confirm("Voltar ao menu? Salve as alterações recentes no banco antes de sair.")) e.preventDefault();}}>← Menu inicial</Link></div>
       <div className="sidebar-title">PROGRESSO DO MANUAL</div>
       <div className="progress-summary">
-        <strong>{percentual}% do preenchimento concluído</strong>
-        <div className="progress-count">{prontas} de {etapasPreenchiveis.length} seções que precisam de dados</div>
+        <div className="progress-highlight"><strong>{percentual}%</strong><span>concluído</span></div>
         <div className="progress-track" role="progressbar" aria-label="Progresso do preenchimento do manual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentual}>
           <div className="progress-fill" style={{width:`${percentual}%`}} />
         </div>
-        <small>{padronizadas} com texto padrão · {naoAplicaveis} não aplicável(is)</small>
+        <div className="progress-count">{prontas} de {etapasPreenchiveis.length} seções com dados · {padronizadas} com texto padrão · {naoAplicaveis} não aplicável(is)</div>
       </div>
-      <div className="sidebar-title">NAVEGAÇÃO DO MANUAL</div>
+      <div className="sidebar-title">CAPÍTULOS</div>
       <nav aria-label="Capítulos do manual">
-        <button className={`nav-item ${pagina===0?"nav-active":""}`} onClick={() => mudarPagina(0)}><span className="nav-num">⌂</span><span className="nav-text">Identificação da máquina</span><span className={`nav-status status-${todasEtapas[0].estado}`} title={`${rotulosCompletos[todasEtapas[0].estado]} — ${todasEtapas[0].detalhe}`}>{rotulosEstado[todasEtapas[0].estado]}</span></button>
+        <button className={`nav-item ${pagina===0?"nav-active":""}`} onClick={() => mudarPagina(0)} title="Identificação da máquina">
+          <span className="nav-num">00</span><span className="nav-text">Identificação da máquina</span>
+          <span className="nav-state-group">
+            {pagina===0 && <span className="nav-current-state">{rotulosEstado[todasEtapas[0].estado]}</span>}
+            <span className={`nav-indicator status-${todasEtapas[0].estado}`} role="img" aria-label={rotulosCompletos[todasEtapas[0].estado]} title={`${rotulosCompletos[todasEtapas[0].estado]} — ${todasEtapas[0].detalhe}`} />
+          </span>
+        </button>
         {CAPITULOS.map((titulo, i) => {
-          const n=i+1; const fixo=CAPITULOS_PADRAO.has(n);
-          return <button key={n} className={`nav-item ${pagina===n?"nav-active":""}`} onClick={() => mudarPagina(n)}>
-            <span className="nav-num">{n.toString().padStart(2,"0")}</span><span className="nav-text">{titulo}</span><span className={`nav-status status-${todasEtapas[n].estado}`} title={`${rotulosCompletos[todasEtapas[n].estado]} — ${todasEtapas[n].detalhe}`}>{rotulosEstado[todasEtapas[n].estado]}</span>
+          const n=i+1;
+          return <button key={n} className={`nav-item ${pagina===n?"nav-active":""}`} onClick={() => mudarPagina(n)} title={titulo}>
+            <span className="nav-num">{n.toString().padStart(2,"0")}</span><span className="nav-text">{titulo}</span>
+            <span className="nav-state-group">
+              {pagina===n && <span className="nav-current-state">{rotulosEstado[todasEtapas[n].estado]}</span>}
+              <span className={`nav-indicator status-${todasEtapas[n].estado}`} role="img" aria-label={rotulosCompletos[todasEtapas[n].estado]} title={`${rotulosCompletos[todasEtapas[n].estado]} — ${todasEtapas[n].detalhe}`} />
+            </span>
           </button>;
         })}
       </nav>
       <div className="sidebar-foot"><strong>LEGENDA</strong>
-        <div className="status-legend">{(["pendente","andamento","concluido","padrao","nao-aplica"] as EstadoEtapa[]).map(e=><span key={e} className="status-legend-item"><i className={`status-dot status-${e}`} aria-hidden="true"/>{rotulosCompletos[e]}</span>)}</div>
+        <div className="status-legend">{(["pendente","andamento","concluido","padrao","nao-aplica"] as EstadoEtapa[]).map(e=><span key={e} className="status-legend-item"><i className={`nav-indicator status-${e}`} aria-hidden="true"/>{rotulosCompletos[e]}</span>)}</div>
         PostgreSQL local · versão de desenvolvimento
       </div>
     </aside>
@@ -612,13 +650,13 @@ export default function Home() {
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
-          <div className="form-grid">
+          <div className="form-grid identification-grid">
             <Campo obrigatorio titulo="Nome técnico da máquina" valor={data.nome} mudar={v=>alterarId("nome",v)} largo />
             <Campo titulo="Código (M00000)" valor={data.codigo} mudar={v=>alterarId("codigo",v)} />
-            <div className="field"><span className="field-label">Fabricantes</span><div className="section-preview"><p>WEG (obrigatório){rascunho.incluirOutroFabricante ? ` + ${rascunho.dadosOutroFabricante.nome||"outro fabricante"}` : ""}</p></div><span className="field-help">Edite os dados na seção 2.3.</span></div>
             <Campo titulo="Modelo" valor={data.modelo} mudar={v=>alterarId("modelo",v)} />
             <Campo titulo="Número de série" valor={data.serie} mudar={v=>alterarId("serie",v)} />
             <Campo essencial titulo="Patrimônio" valor={data.patrimonio} mudar={v=>alterarId("patrimonio",v)} />
+            <div className="field"><span className="field-label">Fabricantes</span><div className="section-preview"><p>WEG (obrigatório){rascunho.incluirOutroFabricante ? ` + ${rascunho.dadosOutroFabricante.nome||"outro fabricante"}` : ""}</p></div><span className="field-help">Edite os dados na seção 2.3.</span></div>
             <Campo titulo="Revisão" valor={data.revisao} mudar={v=>alterarId("revisao",v)} />
             <label className="field"><span className="field-label">Data</span><input type="date" value={data.data} onChange={e=>alterarId("data",e.target.value)} /></label>
             <Campo titulo="Idioma" valor={data.idioma} mudar={v=>alterarId("idioma",v)} />
@@ -628,7 +666,7 @@ export default function Home() {
       </>}
 
       {pagina>0 && <>
-        {![5,6,7,11,13,14,15,16,17].includes(pagina) && <Caixa titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"}>
+        {![5,6,7,11,13,14,15,16,17].includes(pagina) && <Caixa key={pagina} titulo="Conteúdo do modelo" nota={capituloFixo?"Padrão editável":"Texto inicial"} recolhivel={![3, 5, 6, 14].includes(pagina)}>
           <div className="row-spread"><p className="helper">O texto original foi carregado do manual comentado. Nesta etapa incluímos trechos-base; a migração integral de todas as caixas, tabelas e figuras será feita progressivamente.</p><button className="btn btn-secondary btn-small" onClick={()=>setMostraEditor(!mostraEditor)}>{mostraEditor?"Fechar editor":"Editar texto"}</button></div>
           {mostraEditor ? <>
             <Texto descricao="Texto para este capítulo" valor={textoDoCapitulo(rascunho,pagina)} alterar={v=>definirTexto(pagina,v)} />
@@ -641,6 +679,7 @@ export default function Home() {
           <p className="helper">Estas seções já são preenchidas com o conteúdo padrão do manual. Você só precisa editá-las se houver uma necessidade específica da máquina. Elas aparecem automaticamente no Word e no sumário.</p>
           {Object.keys(SECOES_TECNICAS).filter(chave => Number(chave.split(".")[0])===pagina).sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true})).map(chave => <TextoPadraoSecao
             key={chave} numero={chave} valor={textoDaSecao(rascunho,chave)}
+            recolhivel={![3, 5, 6, 14].includes(pagina)}
             alterar={valor=>definirTextoSecao(chave,valor)} restaurar={()=>restaurarTextoSecao(chave)} />)}
           {![12].includes(pagina) && rascunho.textos[String(pagina)] && rascunho.textos[String(pagina)] !== TEXTOS_BASE[String(pagina)] &&
             <div className="legacy-note"><strong>Texto adicional preservado de um rascunho anterior:</strong>
@@ -868,9 +907,9 @@ export default function Home() {
         </>}
         {pagina===16 && <>
           <Caixa titulo="16.2 Tipos de manutenção" nota="Descrição padronizada"><p className="helper">Manutenção corretiva, preventiva e preditiva aparecem automaticamente no Word.</p></Caixa>
-          <TextoPadraoSecao numero="16.3" valor={textoDaSecao(rascunho,"16.3")} alterar={v=>definirTextoSecao("16.3",v)} restaurar={()=>restaurarTextoSecao("16.3")}/>
+          <TextoPadraoSecao recolhivel numero="16.3" valor={textoDaSecao(rascunho,"16.3")} alterar={v=>definirTextoSecao("16.3",v)} restaurar={()=>restaurarTextoSecao("16.3")}/>
           <EditorDocumentos itens={rascunho.documentos} mudar={documentos=>alterar({documentos})}/>
-          <TextoPadraoSecao numero="16.3.2" valor={textoDaSecao(rascunho,"16.3.2")} alterar={v=>definirTextoSecao("16.3.2",v)} restaurar={()=>restaurarTextoSecao("16.3.2")}/>
+          <TextoPadraoSecao recolhivel numero="16.3.2" valor={textoDaSecao(rascunho,"16.3.2")} alterar={v=>definirTextoSecao("16.3.2",v)} restaurar={()=>restaurarTextoSecao("16.3.2")}/>
           <Caixa titulo="16.3.2 Telas de configuração de manutenção" nota="Fotos opcionais">
             <GaleriaImagens titulo="Imagens das telas de manutenção" imagens={rascunho.telasManutencao} alterar={telasManutencao=>alterar({telasManutencao})} descricao="Insira somente imagens sem senhas ou outros dados sensíveis visíveis."/>
           </Caixa>
