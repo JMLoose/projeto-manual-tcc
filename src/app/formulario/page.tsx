@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { progressoFormulario, type EstadoEtapa } from "@/lib/progresso-formulario";
+import { pendenciasParaGerarWord, progressoFormulario, type EstadoEtapa } from "@/lib/progresso-formulario";
 import CampoImagem, { lerImagem } from "@/components/CampoImagem";
 import { IMAGENS_CATALOGO, OPERACAO_SEGURANCA } from "@/lib/catalogo";
 import {
@@ -15,6 +15,8 @@ import {
 import { BORNES_PADRAO, ROTINA_LIMPEZA_PADRAO, SECOES_TECNICAS } from "@/lib/secoes-tecnicas";
 import { NORMAS_PADRAO, COLUNAS_RESPONSABILIDADES, RESPONSABILIDADES_PADRAO } from "@/lib/conteudo-original";
 import { CATALOGO_INTERFACE, GRUPOS_INTERFACE, TORRE_LUMINOSA, descricaoIhm, gruposInterfacePresentes, NUMERO_USUARIO, type GrupoInterface } from "@/lib/interface-operacao";
+
+type TipoAviso = "sucesso" | "erro" | "aviso" | "info";
 
 function Campo({ titulo, valor, mudar, dica, largo = false, obrigatorio = false, essencial = false }: {
   titulo: string; valor: string; mudar: (v: string) => void; dica?: string; largo?: boolean; obrigatorio?: boolean; essencial?: boolean;
@@ -331,9 +333,11 @@ function ItemAnexo({item,indice,total,atualizar,excluir,subir,descer}: {
 function GaleriaImagens({ titulo, imagens, alterar, descricao, permitirCamera = false }: {
   titulo: string; imagens: Imagem[]; alterar: (imagens: Imagem[]) => void; descricao?: string; permitirCamera?: boolean;
 }) {
+  const [erroImagens, setErroImagens] = useState("");
   return <div className="file-section">
     <strong className="field-label">{titulo}</strong>
     {descricao && <p className="helper">{descricao}</p>}
+    {erroImagens && <p className="input-feedback-error" role="alert">{erroImagens}</p>}
     <div className="image-grid">{imagens.map((img,i)=><div className="image-tile" key={img.id}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={img.dados} alt={`${titulo} ${i+1}`}/>
@@ -343,9 +347,10 @@ function GaleriaImagens({ titulo, imagens, alterar, descricao, permitirCamera = 
     <label className="btn btn-secondary upload-inline">＋ Inserir imagens
       <input type="file" accept="image/png,image/jpeg" multiple onChange={async e=>{
         const novos: Imagem[] = [];
+        setErroImagens("");
         try { for (const arquivo of Array.from(e.target.files ?? [])) novos.push(await lerImagem(arquivo));
           alterar([...imagens, ...novos]);
-        } catch(err) { window.alert(err instanceof Error ? err.message : "Erro na imagem"); }
+        } catch(err) { setErroImagens(err instanceof Error ? err.message : "Erro na imagem"); }
         e.target.value="";
       }}/>
     </label>
@@ -353,8 +358,9 @@ function GaleriaImagens({ titulo, imagens, alterar, descricao, permitirCamera = 
       <input type="file" accept="image/*" capture="environment" onChange={async e => {
         const arquivo = e.target.files?.[0]; e.target.value = "";
         if (!arquivo) return;
+        setErroImagens("");
         try { alterar([...imagens, await lerImagem(arquivo, true)]); }
-        catch(err) { window.alert(err instanceof Error ? err.message : "Erro ao tirar foto"); }
+        catch(err) { setErroImagens(err instanceof Error ? err.message : "Erro ao tirar foto"); }
       }}/>
     </label>}
     </div>
@@ -489,6 +495,13 @@ export default function Home() {
   const [mostraEditor, setMostraEditor] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [mensagem, setMensagem] = useState("");
+  const [tipoMensagem, setTipoMensagem] = useState<TipoAviso>("info");
+  const [menuCapitulosAberto, setMenuCapitulosAberto] = useState(false);
+  const notificar = useCallback((texto: string, tipo: TipoAviso = "info") => {
+    setTipoMensagem(tipo);
+    setMensagem(texto);
+  }, []);
+  const [mostrarPendenciasWord, setMostrarPendenciasWord] = useState(false);
   const [reposicionarPonto, setReposicionarPonto] = useState<string | null>(null);
   const importacaoRef = useRef<HTMLInputElement>(null);
   const [manualId, setManualId] = useState<string | null>(null);
@@ -512,12 +525,12 @@ export default function Home() {
         setRascunho(normalizarRascunho(body.manual.rascunho));
         setManualId(body.manual.id);
         setSalvoEm(body.manual.atualizadoEm);
-        setMensagem("Manual recuperado do PostgreSQL. Você pode editar e salvar novamente.");
+        notificar("Manual carregado com sucesso. Você pode continuar a edição e salvar novamente.", "sucesso");
       })
-      .catch(e => { if (ativo) setMensagem(`Erro ao carregar: ${e instanceof Error ? e.message : "erro desconhecido"}`); })
+      .catch(e => { if (ativo) notificar(`Não foi possível carregar o manual: ${e instanceof Error ? e.message : "erro desconhecido"}`, "erro"); })
       .finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
-  }, []);
+  }, [notificar]);
 
 
   const alterar = (patch: Partial<Rascunho>) => setRascunho(prev => ({ ...prev, ...patch }));
@@ -529,7 +542,7 @@ export default function Home() {
     const copia = { ...prev.textosSecoes }; delete copia[chave];
     return { ...prev, textosSecoes: copia };
   });
-  const mudarPagina = (n: number) => { setPagina(n); setMostraEditor(false); setMensagem(""); setReposicionarPonto(null); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const mudarPagina = (n: number) => { setPagina(n); setMenuCapitulosAberto(false); setMostraEditor(false); setMensagem(""); setReposicionarPonto(null); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const data = rascunho.identificacao;
   const tecnico = rascunho.dadosTecnicos;
 
@@ -538,24 +551,28 @@ export default function Home() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = "rascunho-manual.json"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 3000);
-    setMensagem("Rascunho baixado. Guarde o arquivo JSON para continuar em outro dia.");
+    notificar("Backup JSON baixado. Guarde o arquivo para continuar o preenchimento depois.", "sucesso");
   };
   const importarJson = async (event: ChangeEvent<HTMLInputElement>) => {
     const arquivo = event.target.files?.[0];
     if (!arquivo) return;
+    if (!window.confirm("Importar este JSON substituirá os dados do formulário atual. Deseja continuar?")) {
+      event.target.value = "";
+      return;
+    }
     try {
       if (arquivo.size > 35 * 1024 * 1024) throw new Error("Rascunho acima do limite de 35 MB.");
       const lido = normalizarRascunho(JSON.parse(await arquivo.text()));
       setRascunho(lido); setManualId(null); setSalvoEm(null);
       window.history.replaceState(null, "", "/formulario");
-      mudarPagina(0); setMensagem("Rascunho importado. Clique em Salvar no banco para criar um novo registro no PostgreSQL.");
-    } catch(err) { setMensagem(err instanceof Error ? err.message : "Erro ao importar rascunho."); }
+      mudarPagina(0); notificar("Rascunho importado. Para guardá-lo no PostgreSQL, clique em Salvar no banco.", "sucesso");
+    } catch(err) { notificar(`Falha ao importar JSON: ${err instanceof Error ? err.message : "Arquivo inválido."}`, "erro"); }
     event.target.value = "";
   };
   const salvarNoBanco = async () => {
     if (salvando || carregando) return;
     setSalvando(true);
-    setMensagem("Gravando manual e fotografias no armazenamento local...");
+    notificar("Salvando o manual no banco de dados...", "info");
     try {
       const url = manualId ? `/api/manuais/${encodeURIComponent(manualId)}` : "/api/manuais";
       const resposta = await fetch(url, {
@@ -569,24 +586,32 @@ export default function Home() {
       setManualId(id);
       setSalvoEm(dados.manual.atualizadoEm);
       window.history.replaceState(null, "", `/formulario?id=${encodeURIComponent(id)}`);
-      setMensagem("Manual salvo no PostgreSQL! Agora ele aparece em Manuais criados.");
+      notificar("Manual salvo com sucesso no PostgreSQL. Ele já aparece em Manuais criados.", "sucesso");
     } catch (err) {
-      setMensagem("Falha ao salvar: " + (err instanceof Error ? err.message : "Erro desconhecido"));
+      notificar("Falha ao salvar. Confira a conexão com o servidor e o PostgreSQL. Detalhes: " + (err instanceof Error ? err.message : "Erro desconhecido"), "erro");
     } finally { setSalvando(false); }
   };
 
   const gerarWord = async () => {
-    if (!data.nome.trim()) { mudarPagina(0); setMensagem("Preencha o nome técnico da máquina antes de gerar o Word."); return; }
-    if (rascunho.incluirOutroFabricante && !rascunho.dadosOutroFabricante.nome.trim()) {
-      mudarPagina(2); setMensagem("Preencha o nome do fabricante adicional ou desmarque a opção Outro fabricante."); return;
+    if (gerando || carregando) return;
+    const faltantes = pendenciasParaGerarWord(rascunho);
+    if (faltantes.length > 0) {
+      setMostrarPendenciasWord(true);
+      notificar(`Word não gerado: há ${faltantes.length} seção(ões) pendente(s). Veja a lista e acesse os capítulos indicados.`, "aviso");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
     }
-    setGerando(true); setMensagem("");
+    setMostrarPendenciasWord(false);
+    setGerando(true);
+    setMensagem("");
     try {
       const { exportarWord } = await import("@/lib/exportar-word");
       await exportarWord(rascunho);
-      setMensagem("Arquivo Word de desenvolvimento gerado. Confira o documento e atualize o sumário no Microsoft Word, se necessário.");
-    } catch (err) { console.error(err); setMensagem("Falha na geração do Word: " + (err instanceof Error ? err.message : "Erro desconhecido")); }
-    finally { setGerando(false); }
+      notificar("Word gerado! Confira o arquivo baixado e atualize o sumário no Word, se necessário.", "sucesso");
+    } catch (err) {
+      console.error(err);
+      notificar("Falha ao gerar Word: " + (err instanceof Error ? err.message : "Erro desconhecido"), "erro");
+    } finally { setGerando(false); }
   };
   const pontos = rascunho.pontos;
   const atualizarPonto = (id: string, patch: Partial<Ponto>) => alterar({ pontos: pontos.map(p => p.id === id ? { ...p, ...patch } : p) });
@@ -602,12 +627,18 @@ export default function Home() {
   const percentual = etapasPreenchiveis.length ? Math.round(prontas / etapasPreenchiveis.length * 100) : 100;
   const padronizadas = todasEtapas.filter(v=>v.estado==="padrao").length;
   const naoAplicaveis = todasEtapas.filter(v=>v.estado==="nao-aplica").length;
+  const pendenciasWord = pendenciasParaGerarWord(rascunho);
   const rotulosEstado: Record<EstadoEtapa,string> = {pendente:"Pendente",andamento:"Em curso",concluido:"OK",padrao:"Padrão", "nao-aplica":"N/A"};
   const rotulosCompletos: Record<EstadoEtapa,string> = {pendente:"Pendente",andamento:"Em preenchimento",concluido:"Concluído",padrao:"Texto padrão", "nao-aplica":"Não se aplica"};
 
   return <div className="app-shell">
-    <aside className="sidebar">
+    <aside className={`sidebar${menuCapitulosAberto ? " sidebar-mobile-open" : ""}`}>
       <div className="app-brand"><Image className="app-logo" src="/identidade/marca-weg-branca.png" alt="WEG" width={43} height={30} priority /><div><strong>Manual de Máquinas</strong><span>Adequação de Máquinas</span></div></div>
+      <button type="button" className="sidebar-mobile-toggle" aria-expanded={menuCapitulosAberto} aria-controls="nav-capitulos"
+        onClick={() => setMenuCapitulosAberto(aberto => !aberto)}>
+        <span>Capítulos · {pagina === 0 ? "Identificação" : `${pagina}. ${CAPITULOS[pagina - 1]}`} · {percentual}%</span>
+        <span aria-hidden="true">{menuCapitulosAberto ? "▲" : "▼"}</span>
+      </button>
       <div className="nav-home"><Link href="/" onClick={e=>{if(!window.confirm("Voltar ao menu? Salve as alterações recentes no banco antes de sair.")) e.preventDefault();}}>← Menu inicial</Link></div>
       <div className="sidebar-title">PROGRESSO DO MANUAL</div>
       <div className="progress-summary">
@@ -618,7 +649,7 @@ export default function Home() {
         <div className="progress-count">{prontas} de {etapasPreenchiveis.length} seções com dados · {padronizadas} com texto padrão · {naoAplicaveis} não aplicável(is)</div>
       </div>
       <div className="sidebar-title">CAPÍTULOS</div>
-      <nav aria-label="Capítulos do manual">
+      <nav id="nav-capitulos" aria-label="Capítulos do manual">
         <button className={`nav-item ${pagina===0?"nav-active":""}`} onClick={() => mudarPagina(0)} title="Identificação da máquina">
           <span className="nav-num">00</span><span className="nav-text">Identificação da máquina</span>
           <span className="nav-state-group">
@@ -644,9 +675,37 @@ export default function Home() {
     </aside>
 
     <main className="main-content">
+      {mensagem && <div className={`app-feedback app-feedback-${tipoMensagem}`}
+        role={tipoMensagem === "erro" || tipoMensagem === "aviso" ? "alert" : "status"}>
+        <span className="app-feedback-symbol" aria-hidden="true">{tipoMensagem === "sucesso" ? "✓" : tipoMensagem === "erro" ? "!" : tipoMensagem === "aviso" ? "!" : "i"}</span>
+        <span>{mensagem}</span>
+        <button type="button" aria-label="Fechar mensagem" title="Fechar mensagem" onClick={() => setMensagem("")}>×</button>
+      </div>}
       <header className="topbar"><div><span className="breadcrumb">Adequação de Máquinas / Manual técnico</span><h1>{pagina===0?"Identificação da máquina":`${pagina}. ${CAPITULOS[pagina-1]}`}</h1><div className="current-progress"><span className={`nav-status status-${todasEtapas[pagina].estado}`}>{rotulosEstado[todasEtapas[pagina].estado]}</span><small>{todasEtapas[pagina].detalhe}</small></div><p className="subtitle">{pagina===0?"Configure os dados que aparecem na capa e na identificação.":capituloFixo?"Conteúdo padrão — disponível para leitura e edição opcional.":"Preencha apenas o que se aplica a esta máquina."}</p></div><div className="status-tag">{carregando ? "● Carregando..." : salvando ? "● Salvando..." : manualId ? "● Manual salvo no banco" : "● Novo manual"}</div></header>
 
-      <div className="notice"><span className="notice-icon">ⓘ</span><span><b>* Obrigatório</b>: campo exigido na geração. <b>Essencial</b>: considerado no progresso. <b>Texto padrão</b>: conteúdo já preenchido, que pode ser editado. Salve as alterações no banco antes de sair.</span></div>
+      <div className="notice"><span className="notice-icon">ⓘ</span><span><b>* Obrigatório</b>: campo exigido na geração. <b>Essencial</b>: considerado no progresso e na liberação do Word. <b>Texto padrão</b>: conteúdo já preenchido, que pode ser editado. Salve as alterações no banco antes de sair.</span></div>
+
+      {mostrarPendenciasWord && pendenciasWord.length > 0 && (
+        <section className="word-pendencias" role="alert" aria-label="Pendências para gerar o Word">
+          <div className="word-pendencias-heading">
+            <div>
+              <strong>Manual incompleto — {pendenciasWord.length} seção(ões) pendente(s)</strong>
+              <p>Para liberar a geração do Word, conclua os campos essenciais indicados abaixo. Clique no capítulo para acessá-lo.</p>
+            </div>
+            <button type="button" className="btn btn-secondary btn-small" onClick={() => setMostrarPendenciasWord(false)}>Fechar lista</button>
+          </div>
+          <ul className="word-pendencias-list">
+            {pendenciasWord.map(item => (
+              <li key={item.pagina}>
+                <button type="button" className="word-pendencias-link" onClick={() => mudarPagina(item.pagina)}>
+                  {item.titulo} <span aria-hidden="true">→</span>
+                </button>
+                <span>{item.detalhes.join(" · ")}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {pagina===0 && <>
         <Caixa titulo="Dados para a capa e identificação" nota="Formulário">
@@ -919,10 +978,10 @@ export default function Home() {
 
       {carregando && <div className="message" role="status">Carregando os dados e as imagens do PostgreSQL...</div>}
       {salvoEm && <div className="field-help" style={{marginBottom:8}}>Último salvamento: {new Date(salvoEm).toLocaleString("pt-BR")}</div>}
-      {mensagem && <div className="message" role="status">{mensagem}</div>}
+
       <footer className="bottom-actions">
         <div className="draft-actions"><button className="btn btn-primary" onClick={salvarNoBanco} disabled={salvando || carregando}>{salvando ? "Salvando..." : manualId ? "✓ Atualizar no banco" : "▣ Salvar no banco"}</button><button className="btn btn-secondary" onClick={exportarJson}>↓ Backup JSON</button><button className="btn btn-secondary" onClick={()=>importacaoRef.current?.click()}>↑ Importar rascunho</button><input ref={importacaoRef} className="hidden-input" type="file" accept="application/json,.json" onChange={importarJson}/></div>
-        <div className="right-actions">{pagina>0&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina-1)}>← Anterior</button>}{pagina<CAPITULOS.length&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina+1)}>Próximo →</button>}<button className="btn btn-primary" onClick={gerarWord} disabled={gerando}>{gerando?"Gerando...":"▣ Gerar Word"}</button></div>
+        <div className="right-actions">{pagina>0&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina-1)}>← Anterior</button>}{pagina<CAPITULOS.length&&<button className="btn btn-secondary" onClick={()=>mudarPagina(pagina+1)}>Próximo →</button>}<button className="btn btn-primary" onClick={gerarWord} disabled={gerando || carregando} title={pendenciasWord.length ? "Clique para conferir os campos pendentes antes de gerar o Word" : "Gerar o manual Word"}>{gerando?"Gerando...":"▣ Gerar Word"}</button></div>
       </footer>
     </main>
   </div>;

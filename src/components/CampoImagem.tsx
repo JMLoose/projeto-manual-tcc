@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Imagem } from "@/lib/modelo";
 
 type Props = {
@@ -47,14 +48,17 @@ export async function lerImagem(arquivo: File, daCamera = false): Promise<Imagem
 }
 
 export default function CampoImagem({ titulo, valor, alterar, dica, permitirCamera = false }: Props) {
+  const [erroImagem, setErroImagem] = useState("");
   const carregar = async (arquivo: File, daCamera: boolean) => {
+    setErroImagem("");
     try { alterar(await lerImagem(arquivo, daCamera)); }
-    catch (err) { alert(err instanceof Error ? err.message : "Erro ao carregar imagem"); }
+    catch (err) { setErroImagem(err instanceof Error ? err.message : "Erro ao carregar imagem"); }
   };
   return (
     <div className="file-section">
       <span className="field-label">{titulo}</span>
       {dica && <p className="field-help">{dica}</p>}
+      {erroImagem && <p className="input-feedback-error" role="alert">{erroImagem}</p>}
       {valor && (
         <div className="file-preview">
           {/* eslint-disable-next-line @next/next/no-img-element */}
